@@ -8,6 +8,27 @@ breaking change is published automatically. Entries are generated from
 [release-it](https://github.com/release-it/release-it) with
 [conventional-changelog](https://github.com/conventional-changelog/conventional-changelog).
 
+## [0.13.0](https://github.com/beardcoder/prettier-plugin-fluid/compare/v0.12.4...v0.13.0) (2026-12-10)
+
+### Features
+
+- add fluidFormattedViewHelpers, fluidScriptViewHelpers and fluidStyleViewHelpers ([341ec9f](https://github.com/beardcoder/prettier-plugin-fluid/commit/341ec9f9e851184f29207d0222b54165891ceb58))
+- support checkIgnorePragma ([1a94c53](https://github.com/beardcoder/prettier-plugin-fluid/commit/1a94c538343efdcb9bd8922ba01aab4173282f2a))
+
+### Bug Fixes
+
+- apply prettier-ignore comments before the root tag with fluidIndentRoot: false ([0cbe8d5](https://github.com/beardcoder/prettier-plugin-fluid/commit/0cbe8d5b38971800e135c0a46a56714896231a75))
+- do not format style and event handler arguments of ViewHelpers as code ([dd7cb84](https://github.com/beardcoder/prettier-plugin-fluid/commit/dd7cb8404dfc088c5cf3c2c1d74f0462ae0e13bb))
+- do not repeat closing tags after an unterminated prettier-ignore-start ([315568b](https://github.com/beardcoder/prettier-plugin-fluid/commit/315568b7bb34a0aaebc7fc1c7d51f5ffb3b05b22))
+- keep conditional comments as written ([e8ecfa6](https://github.com/beardcoder/prettier-plugin-fluid/commit/e8ecfa65ff32e2a05dff0c7dbdeef1dd414b7a59))
+- keep multi-line CDATA sections as written ([22acde4](https://github.com/beardcoder/prettier-plugin-fluid/commit/22acde403c0813f9dfbc1e91b71699d376f8d5e4))
+- keep namespace declarations and parser modifiers on their own lines ([4ff1313](https://github.com/beardcoder/prettier-plugin-fluid/commit/4ff131340b14c36e6fe43864916e08341f87e650))
+- keep the content of f:format.nl2br and f:format.urlencode as written ([0fbb5cb](https://github.com/beardcoder/prettier-plugin-fluid/commit/0fbb5cb6768e7eb8fa8c1073d7aacdf80835dc77))
+- keep the quotes that backslash escapes are written for ([b4f407b](https://github.com/beardcoder/prettier-plugin-fluid/commit/b4f407b410812d2c57fab5ff342d45ef640258ea))
+- keep title elements with Fluid code as written ([00eeab4](https://github.com/beardcoder/prettier-plugin-fluid/commit/00eeab49756de175467e4cde5467115c02171831))
+- keep ViewHelper tags and quote entities inside tags as written ([abc55dc](https://github.com/beardcoder/prettier-plugin-fluid/commit/abc55dc50154a3e355de1b0b987a0e242bdc1186))
+- keep whitespace at the end of lines in content kept as written ([6fbb95c](https://github.com/beardcoder/prettier-plugin-fluid/commit/6fbb95c826adddbc705d6c39315bf42daf7fc96b))
+
 ## [0.12.4](https://github.com/beardcoder/prettier-plugin-fluid/compare/v0.12.3...v0.12.4) (2026-10-14)
 
 ### Bug Fixes

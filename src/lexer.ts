@@ -129,6 +129,12 @@ const FLUID_DIRECTIVE_COMMENT =
 
 const VIEWHELPER_TAG_ANYWHERE = new RegExp(`</?${VIEWHELPER_NAME}`);
 
+// `{namespace x=Vendor\Package\ViewHelpers}`, `{escaping off}`, `{parsing off}`:
+// NamespaceDetectionTemplateProcessor, EscapingModifierTemplateProcessor and
+// PassthroughSourceModifierTemplateProcessor of typo3/fluid.
+const DECLARATION = String.raw`\{(?:namespace\s[^{}]*|(?:escaping|escapingEnabled|parsing)\s*=?\s*(?:on|off|true|false)\s*)\}`;
+const DECLARATION_ONLY = new RegExp(`^${DECLARATION}$`);
+
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -198,6 +204,11 @@ function matchBraces(text: string, index: number): number {
   }
 
   return -1;
+}
+
+/** Whether `code` is a namespace declaration or a parser modifier, which output nothing. */
+export function isDeclaration(code: string): boolean {
+  return DECLARATION_ONLY.test(code);
 }
 
 /**
@@ -577,7 +588,7 @@ function getAttribute(tag: string, name: string): string | undefined {
 
 /** A root tag wrapping the whole template, see `findRootElement()`. */
 export interface RootElement {
-  /** DOCTYPE and comments before the tag, trimmed. */
+  /** DOCTYPE, comments and declarations before the tag, trimmed. */
   prefix: string;
   name: string;
   openStart: number;
@@ -588,10 +599,14 @@ export interface RootElement {
 /**
  * Finds a root tag that only declares the Fluid namespaces, i.e. `<fluid …>`
  * or any tag with `data-namespace-typo3-fluid="true"`, wrapping the template.
- * A DOCTYPE and comments before it (e.g. `<!-- @format -->`) are allowed.
+ * A DOCTYPE, comments (e.g. `<!-- @format -->`) and namespace declarations
+ * before it are allowed.
  */
 export function findRootElement(text: string): RootElement | undefined {
-  const open = /^((?:\s*(?:<!--[\s\S]*?-->|<!doctype\b[^>]*>))*)\s*<([a-zA-Z][\w-]*)(?=[\s/>])/i.exec(text);
+  const open = new RegExp(
+    String.raw`^((?:\s*(?:<!--[\s\S]*?-->|<!doctype\b[^>]*>|${DECLARATION}))*)\s*<([a-zA-Z][\w-]*)(?=[\s/>])`,
+    'i',
+  ).exec(text);
   if (!open) return undefined;
   const [match, prefix, name] = open;
   // An ignore directive applies to the root tag, so it is no root to format on its own.

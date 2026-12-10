@@ -249,6 +249,11 @@ describe('custom ViewHelpers', () => {
 });
 
 describe('shorthand syntax', () => {
+  test('namespace declarations and modifiers stay on their own lines', async () => {
+    const source = `{namespace a=A\\B}\n{namespace c*}\n{escaping off}\n{parsing off}\n\n<f:layout name="Default" />\n`;
+    await assertFormat(source, source);
+  });
+
   test('is never re-wrapped', async () => {
     const expression = `{f:translate(key: 'x', default: 'A rather long default text that would normally wrap')}`;
     await assertFormat(`<p>Hello ${expression}</p>`, `<p>\n  Hello\n  ${expression}\n</p>\n`);
@@ -560,6 +565,14 @@ describe('verbatim ViewHelpers', () => {
 
 describe('fluidIndentRoot: false', () => {
   const options = { fluidIndentRoot: false };
+
+  test('namespace declarations before the root tag are kept', async () => {
+    await assertFormat(
+      `{namespace x=Foo\\Bar}\n{escaping off}\n<html data-namespace-typo3-fluid="true">\n<p>x</p>\n</html>\n`,
+      `{namespace x=Foo\\Bar}\n{escaping off}\n<html data-namespace-typo3-fluid="true">\n\n<p>x</p>\n\n</html>\n`,
+      options,
+    );
+  });
 
   test('prettier-ignore comments before the root tag still apply', async () => {
     const root = `<fluid data-namespace-typo3-fluid="true">\n<p>a   b</p>\n</fluid>\n`;

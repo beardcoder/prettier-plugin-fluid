@@ -25,6 +25,7 @@ import {
   findViewHelperElement,
   followsDirective,
   followsIgnoreDirective,
+  isDeclaration,
   lineIndent,
   matchShorthand,
   matchSticky,
@@ -316,6 +317,10 @@ function quoteEntity(context: Context): boolean {
 function handle(context: Context, token: Token): boolean {
   switch (token.kind) {
     case 'shorthand': {
+      // A comment is a block for Prettier, so declarations stay on their own lines.
+      if (!isInsideTag(context) && isDeclaration(context.source.slice(token.start, token.end))) {
+        return replace(context, token.end, 'verbatim');
+      }
       const format = context.arrayFormat;
       const inArguments = context.pos < context.argumentsEnd;
 

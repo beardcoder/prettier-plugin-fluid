@@ -11,192 +11,30 @@
  *   `<!-- display: block -->` hint; Prettier would treat unknown namespaced
  *   tags as inline elements otherwise.
  *
- * The syntax is recognized by `lexer.ts`; this module decides what to protect
- * and produces the placeholders and the intermediate HTML.
+ * The syntax is recognized by `shorthand.ts`, `tags.ts` and `lexer.ts`; this
+ * module decides what to protect, and `context.ts` writes the placeholders
+ * and the intermediate HTML.
  */
-import { type ArrayFormat, type ArraySpacing, formatArrays, toArrayFormat } from './arrays.js';
+import { formatArrays } from './arrays.js';
+import { type Context, createContext, directiveHint, emit, flush, type PreprocessOptions, replace } from './context.js';
+import { assetElementTags } from './elements.js';
+import { containsFluid, followsDirective, followsIgnoreDirective, scanToken, type Token } from './lexer.js';
+import { escapeRegExp, isDeclaration, matchSticky } from './shorthand.js';
 import {
-  assetElementTags,
-  createViewHelperRules,
-  hasTextContent,
-  isVoidElement,
-  type ViewHelperRules,
-} from './elements.js';
-import {
-  containsFluid,
-  escapeRegExp,
   findCodeValues,
   findEscapedValues,
   findTagEnd,
   findViewHelperElement,
-  followsDirective,
-  followsIgnoreDirective,
-  isDeclaration,
-  lineIndent,
-  matchShorthand,
-  matchSticky,
-  scanDeclaration,
+  isBalancedHtml,
   scanTag,
-  scanToken,
-  type Token,
-} from './lexer.js';
-import type { Fragment, RestoreState, Segment, SourceRange } from './types.js';
-
-export interface PreprocessOptions {
-  /**
-   * Additional (e.g. custom) ViewHelpers formatted as blocks. `*` matches any
-   * part of a name, e.g. `my:*` or `v:variable.*`.
-   */
-  blockViewHelpers?: readonly string[] | undefined;
-  /**
-   * ViewHelpers formatted inline even though they are block by default. Wins
-   * over `blockViewHelpers`.
-   */
-  inlineViewHelpers?: readonly string[] | undefined;
-  /** Additional ViewHelpers whose element is kept exactly as written, like `<f:comment>`. */
-  verbatimViewHelpers?: readonly string[] | undefined;
-  /** ViewHelpers formatted even though they are verbatim by default. Wins over `verbatimViewHelpers`. */
-  formattedViewHelpers?: readonly string[] | undefined;
-  /** Additional ViewHelpers whose inline content is JavaScript, like `f:asset.script`. */
-  scriptViewHelpers?: readonly string[] | undefined;
-  /** Additional ViewHelpers whose inline content is CSS, like `f:asset.css`. */
-  styleViewHelpers?: readonly string[] | undefined;
-  /**
-   * Multi-line expressions get placeholders wider than this, so a tag
-   * containing one always breaks its attributes.
-   */
-  printWidth?: number | undefined;
-  /** Spaces inside the braces of single-line Fluid arrays (`{ a: 1, b: 2 }` or `{a: 1, b: 2}`). */
-  arraySpacing?: ArraySpacing | undefined;
-  /** Also format arrays in quoted strings of ViewHelper arguments (`'{a: 1}'`). */
-  arraySpacingInStrings?: boolean | undefined;
-}
+} from './tags.js';
+import type { RestoreState, SourceRange } from './types.js';
 
 type ViewHelperTag = Extract<Token, { kind: 'viewHelperTag' }>;
 
 // Prettier decodes these in attribute values and picks the quotes anew, which
 // turns text into Fluid syntax: `{&quot;a&quot;: 1}` would become `{"a": 1}`.
 const QUOTE_ENTITY = /&(?:quot|apos);/y;
-
-/**
- * Picks a letters-only marker that does not occur in the template, so
- * placeholders can never collide with template content.
- */
-function createNonce(source: string): string {
-  for (let n = 0; ; n++) {
-    let suffix = '';
-    for (let rest = n; rest > 0; rest = Math.floor(rest / 26)) {
-      suffix += String.fromCharCode(97 + (rest % 26));
-    }
-    const nonce = `qz${suffix}`;
-    if (!source.includes(nonce)) return nonce;
-  }
-}
-
-/**
- * Creates a Prettier directive comment such as `display: block`. Tabs make it
- * distinguishable from user-written comments, while Prettier still recognizes
- * it (directives are matched after trimming whitespace).
- */
-function createHint(source: string, directive: string): string {
-  let tabs = '\t';
-  while (source.includes(`<!--${tabs}${directive}${tabs}-->`)) {
-    tabs += '\t';
-  }
-
-  return `<!--${tabs}${directive}${tabs}-->`;
-}
-
-/**
- * Whether `text` is a well-nested sequence of HTML/ViewHelper elements, e.g.
- * not just the opening `<div>` of a conditional wrapper. Deliberately strict:
- * implied end tags (`<li>a<li>b`) also count as unbalanced.
- */
-function isBalancedHtml(text: string, assetElement: ViewHelperRules['assetElement']): boolean {
-  const stack: string[] = [];
-  let i = 0;
-  while (i < text.length) {
-    const char = text[i];
-    if (char === '{') {
-      const end = matchShorthand(text, i);
-      i = end === -1 ? i + 1 : end;
-      continue;
-    }
-    if (char !== '<') {
-      i++;
-      continue;
-    }
-    // Comments and CDATA sections are skipped; other declarations are text.
-    const declaration = scanDeclaration(text, i);
-    if (declaration && declaration.kind !== 'declaration') {
-      if (!declaration.terminated) return false;
-      i = declaration.end;
-      continue;
-    }
-    const tag = scanTag(text, i);
-    if (!tag) {
-      i++;
-      continue;
-    }
-    if (tag.kind === 'unterminatedTag') return false;
-    const name = tag.name.includes(':') ? tag.name : tag.name.toLowerCase();
-    i = tag.end;
-    if (tag.closing) {
-      if (stack.pop() !== name) return false;
-    } else if (!tag.selfClosing && !isVoidElement(name)) {
-      if (hasTextContent(name) || assetElement(name)) {
-        // Skip content that is no markup.
-        const close = text.indexOf(`</${tag.name}`, i);
-        if (close === -1) return false;
-        i = close;
-      }
-      stack.push(name);
-    }
-  }
-
-  return stack.length === 0;
-}
-
-/** The state of one `preprocess()` call. */
-interface Context {
-  source: string;
-  isBlockViewHelper: ViewHelperRules['isBlock'];
-  isVerbatimViewHelper: ViewHelperRules['isVerbatim'];
-  assetElement: ViewHelperRules['assetElement'];
-  printWidth: number;
-  arrayFormat: ArrayFormat | undefined;
-  nonce: string;
-  displayHint: string;
-  ignoreHint: string;
-  /** Hints for directives written in `<f:comment>`, by directive. */
-  directiveHints: Map<string, string>;
-  /** Placeholders by code, so equal code (e.g. `<h{n}>…</h{n}>`) stays equal. */
-  placeholders: Map<string, { placeholder: string; fragment: Fragment }>;
-  /** Replacement for `ns:` in tag names, by namespace. */
-  tagPrefixes: Map<string, string>;
-  fragments: Fragment[];
-  output: string[];
-  outputLength: number;
-  segments: Segment[];
-  pos: number;
-  /** Start of the source range not yet copied to `output`. */
-  pending: number;
-  rawTextBody: SourceRange | undefined;
-  /** End of a ViewHelper element whose content is known to be well-nested. */
-  checkedUntil: number;
-  /** Closing asset tags to rename, by source position. */
-  assetCloses: Map<number, string>;
-  /** HTML offsets of renamed asset tags and their original names. */
-  assetTags: Map<number, string>;
-  /** ViewHelper argument values with escaped quotes: start → end. */
-  escapedValues: Map<number, number>;
-  /** End of the current ViewHelper tag, whose attributes are arguments. */
-  argumentsEnd: number;
-  /** Range of the current HTML or ViewHelper tag, from `<` to after `>`. */
-  tag: SourceRange;
-  /** The values of the current tag that Prettier formats as CSS or JavaScript. */
-  codeValues: SourceRange[];
-}
 
 /** @param source Fluid template. */
 export function preprocess(source: string, options: PreprocessOptions = {}): { html: string; state: RestoreState } {
@@ -240,59 +78,6 @@ export function preprocess(source: string, options: PreprocessOptions = {}): { h
   }
 
   return { html, state };
-}
-
-function createContext(
-  source: string,
-  {
-    blockViewHelpers,
-    inlineViewHelpers,
-    verbatimViewHelpers,
-    formattedViewHelpers,
-    scriptViewHelpers,
-    styleViewHelpers,
-    printWidth = 80,
-    arraySpacing = 'preserve',
-    arraySpacingInStrings = false,
-  }: PreprocessOptions,
-): Context {
-  const viewHelpers = createViewHelperRules({
-    block: blockViewHelpers,
-    inline: inlineViewHelpers,
-    verbatim: verbatimViewHelpers,
-    formatted: formattedViewHelpers,
-    script: scriptViewHelpers,
-    style: styleViewHelpers,
-  });
-
-  return {
-    source,
-    isBlockViewHelper: viewHelpers.isBlock,
-    isVerbatimViewHelper: viewHelpers.isVerbatim,
-    assetElement: viewHelpers.assetElement,
-    printWidth,
-    arrayFormat: toArrayFormat(arraySpacing, arraySpacingInStrings),
-    nonce: createNonce(source),
-    displayHint: createHint(source, 'display: block'),
-    ignoreHint: createHint(source, 'prettier-ignore'),
-    directiveHints: new Map(),
-    placeholders: new Map(),
-    tagPrefixes: new Map(),
-    fragments: [],
-    output: [],
-    outputLength: 0,
-    segments: [],
-    pos: 0,
-    pending: 0,
-    rawTextBody: undefined,
-    checkedUntil: 0,
-    assetCloses: new Map(),
-    assetTags: new Map(),
-    escapedValues: new Map(),
-    argumentsEnd: -1,
-    tag: { start: -1, end: -1 },
-    codeValues: [],
-  };
 }
 
 /**
@@ -376,84 +161,6 @@ function handle(context: Context, token: Token): boolean {
 
   // Attributes are scanned by the main loop.
   return false;
-}
-
-function flush(context: Context, until: number): void {
-  const text = context.source.slice(context.pending, until);
-  context.output.push(text);
-  context.outputLength += text.length;
-  context.pending = until;
-}
-
-/**
- * Emits `text` in place of the source range from the current position to `end`.
- *
- * @returns Where `text` starts in the HTML.
- */
-function emit(context: Context, text: string, end: number): number {
-  flush(context, context.pos);
-  const htmlStart = context.outputLength;
-  context.segments.push({
-    htmlStart,
-    htmlEnd: context.outputLength + text.length,
-    sourceStart: context.pos,
-    sourceEnd: end,
-  });
-  context.output.push(text);
-  context.outputLength += text.length;
-  context.pos = context.pending = end;
-
-  return htmlStart;
-}
-
-/**
- * @param transform Formats the code; the placeholder gets the width of the
- *   result.
- */
-function replace(
-  context: Context,
-  end: number,
-  comment: Fragment['comment'],
-  transform?: (code: string) => string,
-): true {
-  const original = context.source.slice(context.pos, end);
-  const code = transform ? transform(original) : original;
-  const existing = comment ? undefined : context.placeholders.get(code);
-  if (existing) {
-    existing.fragment.count++;
-    emit(context, existing.placeholder, end);
-
-    return true;
-  }
-  const fragment: Fragment = {
-    source: code,
-    comment,
-    indent: lineIndent(context.source, context.pos).length,
-    count: 1,
-  };
-  const id = context.fragments.push(fragment) - 1;
-  const core = `${context.nonce}${id}`;
-  // Pad to the code's width so Prettier's line fitting stays realistic.
-  // Multi-line code must not share a line with other attributes, so it is
-  // made wider than the print width.
-  const width = comment ? 0 : code.includes('\n') ? context.printWidth + 1 : code.length;
-  const padding = '_'.repeat(Math.max(0, width - core.length - context.nonce.length));
-  const placeholder = `${core}${padding}${context.nonce}`;
-  if (!comment) context.placeholders.set(code, { placeholder, fragment });
-
-  emit(context, comment ? `<!--${placeholder}-->` : placeholder, end);
-
-  return true;
-}
-
-function directiveHint(context: Context, directive: string): string {
-  let hint = context.directiveHints.get(directive);
-  if (!hint) {
-    hint = createHint(context.source, directive);
-    context.directiveHints.set(directive, hint);
-  }
-
-  return hint;
 }
 
 function viewHelperTag(context: Context, tag: ViewHelperTag): boolean {

@@ -5,11 +5,11 @@
  */
 import { format, getSupportInfo, type Options } from 'prettier';
 
-import { findRootElement, type RootElement } from './lexer.js';
 import type { FluidOptions } from './options.js';
 import { type PositionContext, toSourcePosition } from './positions.js';
 import { preprocess } from './preprocess.js';
 import { restore, revealPlaceholders } from './restore.js';
+import { findRootElement, type RootElement } from './tags.js';
 import type { Origin, Position, RestoreState } from './types.js';
 
 type FormatOptions = Options & FluidOptions;

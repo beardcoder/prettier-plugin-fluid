@@ -5,15 +5,8 @@
  * code got lost, duplicated or changed on the way.
  */
 import { assetElementTags, isRawTextElement, isVoidElement } from './elements.js';
-import {
-  escapeRegExp,
-  findTagEnd,
-  lineIndent,
-  linesStartingInString,
-  scanDeclaration,
-  scanTag,
-  skipQuoted,
-} from './lexer.js';
+import { escapeRegExp, lineIndent, linesStartingInString, skipQuoted } from './shorthand.js';
+import { findTagEnd, scanDeclaration, scanTag } from './tags.js';
 import type { RawTextTags, RestoreState, TagLayout } from './types.js';
 
 /** Prettier's defaults. */

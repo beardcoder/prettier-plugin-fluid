@@ -446,17 +446,20 @@ bundle. Building needs Bun; the built plugin runs on Node.js 20 and later.
 
 The source is split by responsibility:
 
-| Module                     | Responsibility                                                          |
-| -------------------------- | ----------------------------------------------------------------------- |
-| `index.ts`                 | Plugin object: `fluid` parser and printer, public exports               |
-| `options.ts`               | Language registration, Fluid options with defaults, `FluidOptions`      |
-| `format.ts`                | Nested Prettier call, forwarded options, root tag, error positions      |
-| `elements.ts`              | Element categories (void, raw text, assets) and default ViewHelpers     |
-| `lexer.ts`                 | Recognizes Fluid/HTML syntax and returns ranges into the unchanged text |
-| `preprocess.ts`            | Protection rules; placeholders, hints and the intermediate HTML         |
-| `restore.ts`               | Restoring placeholders and tags, occurrence check, quotes, indentation  |
-| `arrays.ts`                | `fluidArraySpacing`                                                     |
-| `positions.ts`, `types.ts` | Position mapping for errors; shared data structures                     |
+| Module                     | Responsibility                                                         |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `index.ts`                 | Plugin object: `fluid` parser and printer, public exports              |
+| `options.ts`               | Language registration, Fluid options with defaults, `FluidOptions`     |
+| `format.ts`                | Nested Prettier call, forwarded options, root tag, error positions     |
+| `elements.ts`              | Element categories (void, raw text, assets) and default ViewHelpers    |
+| `shorthand.ts`             | Recognizes Fluid shorthand syntax and quoted strings                   |
+| `tags.ts`                  | Recognizes tags: where they and their elements end, the root element   |
+| `lexer.ts`                 | Tokens the formatter protects, as ranges into the unchanged text       |
+| `preprocess.ts`            | Protection rules: what becomes a placeholder or gets a hint            |
+| `context.ts`               | State of a preprocess call; placeholders and the intermediate HTML     |
+| `restore.ts`               | Restoring placeholders and tags, occurrence check, quotes, indentation |
+| `arrays.ts`                | `fluidArraySpacing`                                                    |
+| `positions.ts`, `types.ts` | Position mapping for errors; shared data structures                    |
 
 Void elements come from [`@prettier/html-tags`](https://github.com/prettier/html-tags),
 except for historical ones (`basefont`, `bgsound`, `command`, `frame`,

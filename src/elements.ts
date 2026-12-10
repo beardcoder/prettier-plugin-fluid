@@ -11,7 +11,7 @@
  */
 import { createRequire } from 'node:module';
 
-import { escapeRegExp } from './lexer.js';
+import { escapeRegExp } from './shorthand.js';
 
 type HtmlTags = typeof import('@prettier/html-tags');
 type HtmlTagName = HtmlTags['htmlTags'][number];

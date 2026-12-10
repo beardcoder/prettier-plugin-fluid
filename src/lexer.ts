@@ -13,6 +13,8 @@
  * before matching; global regexes are created per call. So no scan can affect
  * another one, also not a nested one.
  */
+import { matchShorthand, matchSticky } from './shorthand.js';
+import { findTagEnd, VIEWHELPER_TAG } from './tags.js';
 import type { SourceRange } from './types.js';
 
 /** A construct `scanToken()` recognized, starting at `start`. */
@@ -57,38 +59,7 @@ export type Token =
       body: SourceRange;
     };
 
-/** An HTML or ViewHelper tag `scanTag()` recognized. */
-export type TagScan =
-  | {
-      kind: 'tag';
-      start: number;
-      /** After the tag's `>`. */
-      end: number;
-      closing: boolean;
-      /** As written; may contain Fluid expressions: `h{level}`. */
-      name: string;
-      selfClosing: boolean;
-    }
-  /** A tag without `>`, e.g. at the end of the text. */
-  | { kind: 'unterminatedTag'; start: number; closing: boolean; name: string };
-
-/** Markup `scanDeclaration()` recognized; `end` is the text's length if unterminated. */
-export interface Declaration {
-  kind: 'comment' | 'cdata' | 'declaration';
-  start: number;
-  end: number;
-  terminated: boolean;
-}
-
-// Characters Fluid accepts in shorthand syntax, see
-// Patterns::$SPLIT_PATTERN_SHORTHANDSYNTAX in typo3/fluid, plus `!` and `?`
-// for negation and the ternary operator.
-const SHORTHAND_CHAR = /[a-zA-Z0-9|\->_:=,.()*+^/%!?\s]/;
 const VIEWHELPER_NAME = '[a-zA-Z0-9.]*:[a-zA-Z0-9.]+';
-
-// TernaryExpressionNode::$detectionExpression of typo3/fluid: the condition
-// may contain characters shorthand syntax does not, e.g. `{(a && b) ? 1 : 2}`.
-const TERNARY = /\{[!\w.()|&'"=<>%\s{}:,]+\s?\?\s?[\w.\s'"]*\s?:\s?[\w.\s'"]+\}/y;
 
 /**
  * `<!-- prettier-ignore-start -->`, also wrapped in `<f:comment>` so it does
@@ -104,12 +75,10 @@ const TOKEN = {
   htmlComment: /<!--[\s\S]*?(?:-->|$)/y,
   cdata: /<!\[CDATA\[[\s\S]*?(?:\]\]>|$)/y,
   fluidComment: /<f:comment\s*(\/?)>/y,
-  viewHelperTag: /<(\/?)([a-zA-Z0-9.]+):([a-zA-Z0-9.]+)/y,
+  viewHelperTag: VIEWHELPER_TAG,
   rawTextOpen: /<(script|style|title)\b/iy,
   ignoreStart: ignoreRangeMarker('start', 'y'),
 };
-// Tag names may contain Fluid expressions: <h{level}>.
-const ANY_TAG = /<(\/?)([a-zA-Z][^\s/>]*)/y;
 
 const DIRECTIVE = String.raw`<!--\s*(?:prettier-ignore(?!-(?:start|end)\b)|display:)[\s\S]*?-->`;
 function directiveBefore(directive: string): RegExp {
@@ -128,88 +97,6 @@ const FLUID_DIRECTIVE_COMMENT =
   /^<f:comment\s*>\s*<!--\s*(prettier-ignore(?:-attribute(?:\s[\s\S]*?)?)?|display:\s*[\w-]+)\s*-->\s*<\/f:comment\s*>$/;
 
 const VIEWHELPER_TAG_ANYWHERE = new RegExp(`</?${VIEWHELPER_NAME}`);
-
-// `{namespace x=Vendor\Package\ViewHelpers}`, `{escaping off}`, `{parsing off}`:
-// NamespaceDetectionTemplateProcessor, EscapingModifierTemplateProcessor and
-// PassthroughSourceModifierTemplateProcessor of typo3/fluid.
-const DECLARATION = String.raw`\{(?:namespace\s[^{}]*|(?:escaping|escapingEnabled|parsing)\s*=?\s*(?:on|off|true|false)\s*)\}`;
-const DECLARATION_ONLY = new RegExp(`^${DECLARATION}$`);
-
-export function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** @param regex A sticky regex. */
-export function matchSticky(regex: RegExp, text: string, index: number): RegExpExecArray | null {
-  regex.lastIndex = index;
-
-  return regex.exec(text);
-}
-
-/**
- * @param index Position of the opening quote.
- * @returns Index after the closing quote, or -1.
- */
-export function skipQuoted(text: string, index: number): number {
-  const quote = text[index];
-  for (let i = index + 1; i < text.length; i++) {
-    if (text[i] === '\\') {
-      i++;
-    } else if (text[i] === quote) {
-      return i + 1;
-    }
-  }
-
-  return -1;
-}
-
-/**
- * Matches Fluid shorthand syntax the way Fluid's recursive `(?R)` pattern
- * does: nested braces and quoted strings (with backslash escapes, which may
- * contain further shorthand syntax) at any depth. Also matches ternary
- * expressions, which Fluid detects separately.
- *
- * @param index Position of the opening `{`.
- * @returns Index after the closing `}`, or -1 if this is no Fluid syntax.
- */
-export function matchShorthand(text: string, index: number): number {
-  const end = matchBraces(text, index);
-  if (end !== -1) return end;
-
-  return matchSticky(TERNARY, text, index) ? TERNARY.lastIndex : -1;
-}
-
-/**
- * @param index Position of the opening `{`.
- * @returns Index after the closing `}`, or -1.
- */
-function matchBraces(text: string, index: number): number {
-  let i = index + 1;
-  while (i < text.length) {
-    const char = text[i];
-    if (char === '}') return i > index + 1 ? i + 1 : -1;
-    if (char === '{') {
-      i = matchShorthand(text, i);
-    } else if (char === '"' || char === "'") {
-      i = skipQuoted(text, i);
-    } else if (char === '\\') {
-      // Escaped quotes inside ViewHelper arguments: condition="{a == \"b\"}"
-      i += 2;
-    } else if (SHORTHAND_CHAR.test(char)) {
-      i++;
-    } else {
-      return -1;
-    }
-    if (i === -1) return -1;
-  }
-
-  return -1;
-}
-
-/** Whether `code` is a namespace declaration or a parser modifier, which output nothing. */
-export function isDeclaration(code: string): boolean {
-  return DECLARATION_ONLY.test(code);
-}
 
 /**
  * Whether a script/style body contains Fluid code. Such bodies are not valid
@@ -325,189 +212,6 @@ function scanRawTextElement(text: string, index: number): Token | undefined {
 }
 
 /**
- * The HTML or ViewHelper tag starting at `index`, or undefined if there is
- * none. Comments and declarations (`<!…>`) are no tags, see `scanDeclaration()`.
- */
-export function scanTag(text: string, index: number): TagScan | undefined {
-  const match = matchSticky(ANY_TAG, text, index);
-  if (!match) return undefined;
-  const [, slash, name] = match;
-  const closing = slash === '/';
-  const end = findTagEnd(text, index);
-
-  return end === -1
-    ? { kind: 'unterminatedTag', start: index, closing, name }
-    : {
-        kind: 'tag',
-        start: index,
-        end,
-        closing,
-        name,
-        selfClosing: text[end - 2] === '/',
-      };
-}
-
-/** The comment, CDATA section or other `<!…>` declaration (e.g. a DOCTYPE) at `index`. */
-export function scanDeclaration(text: string, index: number): Declaration | undefined {
-  const [kind, terminator] = text.startsWith('<!--', index)
-    ? (['comment', '-->'] as const)
-    : text.startsWith('<![CDATA[', index)
-      ? (['cdata', ']]>'] as const)
-      : text.startsWith('<!', index)
-        ? (['declaration', '>'] as const)
-        : [];
-  if (!kind) return undefined;
-  const close = text.indexOf(terminator, index);
-
-  return close === -1
-    ? { kind, start: index, end: text.length, terminated: false }
-    : { kind, start: index, end: close + terminator.length, terminated: true };
-}
-
-/**
- * The end of the ViewHelper tag at `index`, if there is one. Fluid allows
- * ViewHelper tags inside other tags (in an attribute value or between
- * attributes), where their quotes and `>` do not end the outer tag.
- *
- * @returns Index after the tag's `>`, or -1.
- */
-function findNestedTagEnd(text: string, index: number): number {
-  return text[index] === '<' && matchSticky(TOKEN.viewHelperTag, text, index) ? findTagEnd(text, index) : -1;
-}
-
-/**
- * Like `skipQuoted()`, for an attribute value that may contain ViewHelper tags.
- *
- * @param index Position of the opening quote.
- * @returns Index after the closing quote, or -1.
- */
-function skipAttributeValue(text: string, index: number): number {
-  const quote = text[index];
-  for (let i = index + 1; i < text.length; i++) {
-    const nested = findNestedTagEnd(text, i);
-    if (nested !== -1) {
-      i = nested - 1;
-    } else if (text[i] === '\\') {
-      i++;
-    } else if (text[i] === quote) {
-      return i + 1;
-    }
-  }
-
-  return -1;
-}
-
-// A tag is scanned again by every tag around it and, if it is unterminated,
-// up to the end of the text each time; so the results are kept per text.
-let tagEnds: { text: string; ends: Map<number, number> } = { text: '', ends: new Map() };
-
-/**
- * @param index Position of the `<`.
- * @returns Index after the tag's `>`, or -1.
- */
-export function findTagEnd(text: string, index: number): number {
-  if (tagEnds.text !== text) tagEnds = { text, ends: new Map() };
-  const { ends } = tagEnds;
-  let end = ends.get(index);
-  if (end === undefined) {
-    end = scanTagEnd(text, index);
-    ends.set(index, end);
-  }
-
-  return end;
-}
-
-function scanTagEnd(text: string, index: number): number {
-  for (let i = index + 1; i < text.length; i++) {
-    const nested = findNestedTagEnd(text, i);
-    if (nested !== -1) {
-      i = nested - 1;
-    } else if (text[i] === '"' || text[i] === "'") {
-      i = skipAttributeValue(text, i);
-      if (i === -1) return -1;
-      i--;
-    } else if (text[i] === '>') {
-      return i + 1;
-    }
-  }
-
-  return -1;
-}
-
-/**
- * Finds the end of the ViewHelper element whose opening tag starts at `start`.
- *
- * @param name e.g. `f:if`
- * @returns Undefined for self-closing or unclosed elements.
- */
-export function findViewHelperElement(
-  text: string,
-  start: number,
-  name: string,
-): { body: SourceRange; end: number } | undefined {
-  const tags = new RegExp(`<(/?)${escapeRegExp(name)}(?=[\\s/>])`, 'g');
-  tags.lastIndex = start;
-  let depth = 0;
-  let bodyStart = -1;
-  for (let match; (match = tags.exec(text));) {
-    const tagEnd = findTagEnd(text, match.index);
-    if (tagEnd === -1) return undefined;
-    if (match[1]) {
-      depth--;
-      if (depth === 0) return { body: { start: bodyStart, end: match.index }, end: tagEnd };
-    } else if (text[tagEnd - 2] !== '/') {
-      depth++;
-      if (bodyStart === -1) {
-        bodyStart = tagEnd;
-      }
-    } else if (depth === 0) {
-      return undefined;
-    }
-    tags.lastIndex = tagEnd;
-  }
-
-  return undefined;
-}
-
-/**
- * Fluid allows backslash-escaped quotes in ViewHelper arguments, also
- * outside of `{…}`: `textWrap="<span class=\"icon\">|</span>"`. An HTML
- * parser would end the value at `\"`. Finds such values between `start` and
- * `end` (a tag's attributes); ranges are without the quotes.
- */
-export function findEscapedValues(text: string, start: number, end: number): SourceRange[] {
-  const values: SourceRange[] = [];
-  for (let i = start; i < end; i++) {
-    const char = text[i];
-    if (char !== '"' && char !== "'") continue;
-    const valueEnd = skipQuoted(text, i);
-    if (valueEnd === -1) break;
-    if (text.slice(i + 1, valueEnd - 1).includes(`\\${char}`)) {
-      values.push({ start: i + 1, end: valueEnd - 1 });
-    }
-    i = valueEnd - 1;
-  }
-
-  return values;
-}
-
-/**
- * The values of `style` and `on…` attributes between `start` and `end` (a
- * tag's attributes), which Prettier formats as CSS and JavaScript; ranges are
- * without the quotes.
- */
-export function findCodeValues(text: string, start: number, end: number): SourceRange[] {
-  const values: SourceRange[] = [];
-  for (const match of text.slice(start, end).matchAll(/\s(?:style|on[a-z]+)\s*=\s*(?=["'])/gi)) {
-    const quote = start + match.index + match[0].length;
-    const valueEnd = skipQuoted(text, quote);
-    if (valueEnd > quote + 2) values.push({ start: quote + 1, end: valueEnd - 1 });
-  }
-
-  return values;
-}
-
-/**
  * Whether `<!-- prettier-ignore -->`, `<!-- display: x -->` or the like (also
  * in `<f:comment>`) directly precedes `index`; such directives must stay
  * adjacent to their tag.
@@ -519,112 +223,4 @@ export function followsDirective(text: string, index: number): boolean {
 /** Whether exactly `<!-- prettier-ignore -->` (also in `<f:comment>`) precedes `index`. */
 export function followsIgnoreDirective(text: string, index: number): boolean {
   return IGNORE_COMMENT.test(text.slice(Math.max(0, index - 500), index));
-}
-
-/** Leading whitespace of the line containing `offset`. */
-export function lineIndent(text: string, offset: number): string {
-  const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
-
-  return /^[ \t]*/.exec(text.slice(lineStart, offset))?.[0] ?? '';
-}
-
-/**
- * For each line of a Fluid expression: whether it starts inside a quoted
- * string.
- */
-export function linesStartingInString(source: string): boolean[] {
-  const result = [false];
-  let quote: string | undefined;
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i];
-    if (char === '\\') {
-      i++;
-    } else if (char === '\n') {
-      result.push(quote !== undefined);
-    } else if (quote === undefined && (char === '"' || char === "'")) {
-      quote = char;
-    } else if (char === quote) {
-      quote = undefined;
-    }
-  }
-
-  return result;
-}
-
-/**
- * The value of an attribute of an opening tag, or undefined.
- *
- * @param tag From `<` to `>`.
- * @param name Lowercase.
- */
-function getAttribute(tag: string, name: string): string | undefined {
-  const attribute = /\s*([^\s"'>/=]+)\s*(=\s*)?/y;
-  let i = /^<[^\s/>]*/.exec(tag)?.[0].length ?? 0;
-  while (i < tag.length) {
-    const match = matchSticky(attribute, tag, i);
-    if (!match) {
-      i++;
-      continue;
-    }
-    i += match[0].length;
-    let value = '';
-    if (match[2]) {
-      if (tag[i] === '"' || tag[i] === "'") {
-        const end = skipQuoted(tag, i);
-        if (end === -1) return undefined;
-        value = tag.slice(i + 1, end - 1);
-        i = end;
-      } else {
-        // `[^\s>]*` always matches.
-        value = matchSticky(/[^\s>]*/y, tag, i)?.[0] ?? '';
-        i += value.length;
-      }
-    }
-    if (match[1].toLowerCase() === name) return value;
-  }
-
-  return undefined;
-}
-
-/** A root tag wrapping the whole template, see `findRootElement()`. */
-export interface RootElement {
-  /** DOCTYPE, comments and declarations before the tag, trimmed. */
-  prefix: string;
-  name: string;
-  openStart: number;
-  openEnd: number;
-  closeStart: number;
-}
-
-/**
- * Finds a root tag that only declares the Fluid namespaces, i.e. `<fluid …>`
- * or any tag with `data-namespace-typo3-fluid="true"`, wrapping the template.
- * A DOCTYPE, comments (e.g. `<!-- @format -->`) and namespace declarations
- * before it are allowed.
- */
-export function findRootElement(text: string): RootElement | undefined {
-  const open = new RegExp(
-    String.raw`^((?:\s*(?:<!--[\s\S]*?-->|<!doctype\b[^>]*>|${DECLARATION}))*)\s*<([a-zA-Z][\w-]*)(?=[\s/>])`,
-    'i',
-  ).exec(text);
-  if (!open) return undefined;
-  const [match, prefix, name] = open;
-  // An ignore directive applies to the root tag, so it is no root to format on its own.
-  if (prefix.includes('prettier-ignore')) return undefined;
-  const openStart = match.length - name.length - 1;
-  const openEnd = findTagEnd(text, openStart);
-  if (openEnd === -1 || text[openEnd - 2] === '/') return undefined;
-  const tag = text.slice(openStart, openEnd);
-  if (name.toLowerCase() !== 'fluid' && getAttribute(tag, 'data-namespace-typo3-fluid')?.toLowerCase() !== 'true')
-    return undefined;
-  const close = new RegExp(`</${name}\\s*>\\s*$`, 'i').exec(text);
-  if (!close || close.index < openEnd) return undefined;
-
-  return {
-    prefix: prefix.trim(),
-    name,
-    openStart,
-    openEnd,
-    closeStart: close.index,
-  };
 }

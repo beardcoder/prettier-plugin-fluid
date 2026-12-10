@@ -1,16 +1,11 @@
-// The scanner of the plugin (src/lexer.ts): recognized ranges are
-// zero-based UTF-16 offsets with an exclusive end, into the unchanged text.
+// The scanner of the plugin (src/shorthand.ts, src/tags.ts, src/lexer.ts):
+// recognized ranges are zero-based UTF-16 offsets with an exclusive end, into
+// the unchanged text.
 import { describe, expect, test } from 'bun:test';
 
-import {
-  findEscapedValues,
-  findRootElement,
-  matchShorthand,
-  scanDeclaration,
-  scanTag,
-  scanToken,
-  skipQuoted,
-} from '../src/lexer.ts';
+import { scanToken } from '../src/lexer.ts';
+import { matchShorthand, skipQuoted } from '../src/shorthand.ts';
+import { findEscapedValues, findRootElement, scanDeclaration, scanTag } from '../src/tags.ts';
 
 /** Every token `scanToken()` finds, scanning like the preprocessor. */
 function tokens(text) {

@@ -3,7 +3,7 @@
  * `fluidArraySpacing` option. Everything else in an expression stays as
  * written.
  */
-import { matchShorthand, matchSticky, skipQuoted } from './lexer.js';
+import { matchShorthand, matchSticky, skipQuoted } from './shorthand.js';
 
 export type ArraySpacing = 'preserve' | 'always' | 'never';
 

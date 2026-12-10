@@ -88,6 +88,7 @@ function directiveBefore(directive: string): RegExp {
 const DIRECTIVE_COMMENT = directiveBefore(DIRECTIVE);
 // Prettier matches `prettier-ignore` exactly; `-attribute` keeps the content.
 const IGNORE_COMMENT = directiveBefore(String.raw`<!--\s*prettier-ignore\s*-->`);
+const IGNORE_ATTRIBUTE_COMMENT = directiveBefore(String.raw`<!--\s*prettier-ignore-attribute\b[\s\S]*?-->`);
 
 /**
  * A directive such as `<!-- display: block -->` in `<f:comment>`, so it does
@@ -223,4 +224,9 @@ export function followsDirective(text: string, index: number): boolean {
 /** Whether exactly `<!-- prettier-ignore -->` (also in `<f:comment>`) precedes `index`. */
 export function followsIgnoreDirective(text: string, index: number): boolean {
   return IGNORE_COMMENT.test(text.slice(Math.max(0, index - 500), index));
+}
+
+/** Whether `<!-- prettier-ignore-attribute … -->` (also in `<f:comment>`) precedes `index`. */
+export function followsIgnoreAttributeDirective(text: string, index: number): boolean {
+  return IGNORE_ATTRIBUTE_COMMENT.test(text.slice(Math.max(0, index - 500), index));
 }

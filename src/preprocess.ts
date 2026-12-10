@@ -18,7 +18,14 @@
 import { formatArrays } from './arrays.js';
 import { type Context, createContext, directiveHint, emit, flush, type PreprocessOptions, replace } from './context.js';
 import { assetElementTags } from './elements.js';
-import { containsFluid, followsDirective, followsIgnoreDirective, scanToken, type Token } from './lexer.js';
+import {
+  containsFluid,
+  followsDirective,
+  followsIgnoreAttributeDirective,
+  followsIgnoreDirective,
+  scanToken,
+  type Token,
+} from './lexer.js';
 import { escapeRegExp, hasBackslashString, isDeclaration, matchSticky } from './shorthand.js';
 import {
   findCodeValues,
@@ -95,8 +102,21 @@ function enterTag(context: Context): void {
     if (tag?.kind === 'tag' && !tag.closing) {
       context.tag = tag;
       context.codeValues = findCodeValues(context.source, tag.start, tag.end);
+      context.ignoredUntil = Math.max(context.ignoredUntil, findIgnoredEnd(context.source, tag));
     }
   }
+}
+
+/**
+ * The end of what Prettier prints as written from `tag` on: its element after
+ * `prettier-ignore`, the tag itself after `prettier-ignore-attribute`.
+ */
+function findIgnoredEnd(source: string, tag: SourceRange & { name: string }): number {
+  if (followsIgnoreDirective(source, tag.start)) {
+    return findViewHelperElement(source, tag.start, tag.name)?.end ?? tag.end;
+  }
+
+  return followsIgnoreAttributeDirective(source, tag.start) ? tag.end : -1;
 }
 
 /**

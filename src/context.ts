@@ -94,6 +94,8 @@ export interface Context {
   rawTextBody: SourceRange | undefined;
   /** End of a ViewHelper element whose content is known to be well-nested. */
   checkedUntil: number;
+  /** End of the element or tag that Prettier prints as written, after a `prettier-ignore` comment. */
+  ignoredUntil: number;
   /** Closing asset tags to rename, by source position. */
   assetCloses: Map<number, string>;
   /** HTML offsets of renamed asset tags and their original names. */
@@ -152,6 +154,7 @@ export function createContext(
     pending: 0,
     rawTextBody: undefined,
     checkedUntil: 0,
+    ignoredUntil: 0,
     assetCloses: new Map(),
     assetTags: new Map(),
     escapedValues: new Map(),
@@ -201,7 +204,10 @@ export function replace(
 ): true {
   const original = context.source.slice(context.pos, end);
   const code = transform ? transform(original) : original;
-  const existing = comment ? undefined : context.placeholders.get(code);
+  const ignored = context.pos < context.ignoredUntil;
+  // Ignored code gets a placeholder of its own, as it is restored differently.
+  const shared = !comment && !ignored;
+  const existing = shared ? context.placeholders.get(code) : undefined;
   if (existing) {
     existing.fragment.count++;
     emit(context, existing.placeholder, end);
@@ -213,6 +219,7 @@ export function replace(
     comment,
     indent: lineIndent(context.source, context.pos).length,
     count: 1,
+    ignored,
   };
   const id = context.fragments.push(fragment) - 1;
   const core = `${context.nonce}${id}`;
@@ -222,7 +229,7 @@ export function replace(
   const width = comment ? 0 : code.includes('\n') ? context.printWidth + 1 : code.length;
   const padding = '_'.repeat(Math.max(0, width - core.length - context.nonce.length));
   const placeholder = `${core}${padding}${context.nonce}`;
-  if (!comment) context.placeholders.set(code, { placeholder, fragment });
+  if (shared) context.placeholders.set(code, { placeholder, fragment });
 
   emit(context, comment ? `<!--${placeholder}-->` : placeholder, end);
 

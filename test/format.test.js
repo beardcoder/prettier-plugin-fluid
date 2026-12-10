@@ -496,6 +496,25 @@ describe('attribute quotes', () => {
     );
   });
 
+  test('are kept as written after prettier-ignore', async () => {
+    const source = `<div>
+  <!-- prettier-ignore -->
+  <a   href="{f:uri.page(pageUid: "1")}"><b title="{f:x(a: "b")}">y</b></a>
+  <!-- prettier-ignore-attribute -->
+  <div class="a <f:if condition="{b}">c</f:if>">x</div>
+  <f:comment><!-- prettier-ignore --></f:comment>
+  <br   title="{f:x(a: "b")}">
+  <i title='{f:x(a: "b")}'>z</i>
+</div>
+`;
+    await assertFormat(source, source);
+    // The same code is still switched elsewhere.
+    await assertFormat(
+      `<!-- prettier-ignore -->\n<i title="{f:x(a: "b")}">y</i>\n<i title="{f:x(a: "b")}">z</i>\n`,
+      `<!-- prettier-ignore -->\n<i title="{f:x(a: "b")}">y</i>\n<i title='{f:x(a: "b")}'>z</i>\n`,
+    );
+  });
+
   test('quote entities are kept as written', async () => {
     for (const source of [
       `<div data-options="{&quot;id&quot;: {uid}, &quot;open&quot;: true}"></div>\n`,

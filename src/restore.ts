@@ -242,12 +242,16 @@ function fixAttributeQuotes(text: string, { source, nonce, fragments }: RestoreS
 
   return text.replace(quoted, (match, quote: string, value: string) => {
     const other = quote === '"' ? "'" : '"';
-    const full = value.replace(
-      placeholder,
-      (match, id: string) =>
-        // Unknown placeholders are reported by `restore()`.
-        fragments[Number(id)]?.source ?? match,
-    );
+    let ignored = false;
+    const full = value.replace(placeholder, (match, id: string) => {
+      const fragment = fragments[Number(id)];
+      ignored ||= fragment?.ignored ?? false;
+
+      // Unknown placeholders are reported by `restore()`.
+      return fragment?.source ?? match;
+    });
+    // Prettier printed the tag as written, so quotes the template had stay.
+    if (ignored && source.includes(`${quote}${full}${quote}`)) return match;
     // Backslash escapes are written for the outer quotes, so those stay as in the template.
     if (
       full.includes(`\\${other}`) &&

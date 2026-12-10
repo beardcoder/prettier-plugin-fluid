@@ -569,6 +569,13 @@ describe('ViewHelpers inside tags', () => {
     );
   });
 
+  test('their content keeps its line breaks and indentation', async () => {
+    await assertFormat(
+      `<div>\n<a href="mailto:?body=<f:format.urlencode>Hello\nWorld</f:format.urlencode>">Mail</a>\n</div>\n`,
+      `<div>\n  <a\n    href="mailto:?body=<f:format.urlencode>Hello\nWorld</f:format.urlencode>"\n  >Mail</a>\n</div>\n`,
+    );
+  });
+
   test('between attributes are kept as written', async () => {
     const source = `<input type="checkbox" <f:if condition="{a}">checked="checked"</f:if> />\n`;
     await assertFormat(source, source);

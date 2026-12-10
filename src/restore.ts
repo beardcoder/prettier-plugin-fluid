@@ -47,7 +47,9 @@ export function restore(formatted: string, state: RestoreState, layout = DEFAULT
       const { source, indent, comment } = fragment;
       if (!comment) {
         counts[Number(id)]++;
-        const moved = reindent(source, indent, lineIndent(text, offset), linesStartingInString(source));
+        const moved = fragment.fixed
+          ? source
+          : reindent(source, indent, lineIndent(text, offset), linesStartingInString(source));
 
         return `${open ?? ''}${moved}${close ?? ''}`;
       }

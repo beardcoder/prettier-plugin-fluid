@@ -195,12 +195,14 @@ export function emit(context: Context, text: string, end: number): number {
 /**
  * @param transform Formats the code; the placeholder gets the width of the
  *   result.
+ * @param fixed Whether the lines of the code keep their indentation.
  */
 export function replace(
   context: Context,
   end: number,
   comment: Fragment['comment'],
   transform?: (code: string) => string,
+  fixed = false,
 ): true {
   const original = context.source.slice(context.pos, end);
   const code = transform ? transform(original) : original;
@@ -220,6 +222,7 @@ export function replace(
     indent: lineIndent(context.source, context.pos).length,
     count: 1,
     ignored,
+    fixed,
   };
   const id = context.fragments.push(fragment) - 1;
   const core = `${context.nonce}${id}`;

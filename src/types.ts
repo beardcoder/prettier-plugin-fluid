@@ -28,6 +28,8 @@ export interface Fragment {
   count: number;
   /** In an element or tag with a `prettier-ignore` comment, which Prettier prints as written. */
   ignored: boolean;
+  /** Whether its lines keep their indentation: text, in which whitespace counts. */
+  fixed: boolean;
 }
 
 /** Code the preprocessor replaced or inserted. */

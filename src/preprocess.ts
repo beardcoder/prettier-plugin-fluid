@@ -230,7 +230,8 @@ function viewHelperInsideTag(context: Context, tag: ViewHelperTag, name: string)
   const element = tag.closing ? undefined : findViewHelperElement(context.source, context.pos, name);
   const end = element && element.end <= context.tag.end ? element.end : findTagEnd(context.source, context.pos);
 
-  return end !== -1 && replace(context, end, false);
+  // Its content is text, e.g. of a URL: indentation would become part of it.
+  return end !== -1 && replace(context, end, false, undefined, true);
 }
 
 function rawTextElement(context: Context, body: SourceRange): void {

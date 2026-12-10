@@ -20,6 +20,7 @@ interface FluidRoot {
 }
 
 const PRAGMA = /^\s*<!--\s*@(?:format|prettier)\s*-->/;
+const IGNORE_PRAGMA = /^\s*<!--\s*@(?:noformat|noprettier)\s*-->/;
 
 export const parsers: Record<string, Parser<FluidRoot>> = {
   fluid: {
@@ -35,6 +36,7 @@ export const parsers: Record<string, Parser<FluidRoot>> = {
       return { type: 'root', text, formatted };
     },
     hasPragma: (text) => PRAGMA.test(text),
+    hasIgnorePragma: (text) => IGNORE_PRAGMA.test(text),
     locStart: () => 0,
     locEnd: (node) => node.text.length,
   },

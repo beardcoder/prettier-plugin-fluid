@@ -892,6 +892,13 @@ describe('pragma', () => {
   test('insertPragma', async () => {
     expect(await format(`<p>a</p>`, { insertPragma: true })).toBe(`<!-- @format -->\n\n<p>a</p>\n`);
   });
+
+  // Prettier 3.6 introduced the option.
+  test.skipIf(!isAtLeast(prettier.version, '3.6.0'))('checkIgnorePragma', async () => {
+    const source = `<!-- @noformat -->\n<p>a   b</p>\n`;
+    expect(await format(source, { checkIgnorePragma: true })).toBe(source);
+    expect(await format(source)).toBe(`<!-- @noformat -->\n<p>a b</p>\n`);
+  });
 });
 
 describe('robustness', () => {

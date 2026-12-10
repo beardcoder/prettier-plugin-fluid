@@ -61,24 +61,36 @@ export function skipQuoted(text: string, index: number): number {
  * @returns Index after the closing `}`, or -1 if this is no Fluid syntax.
  */
 export function matchShorthand(text: string, index: number): number {
-  const end = matchBraces(text, index);
+  let end = matchBraces(text, index);
+  if (end === -1) end = matchBraces(text, index, index + 1, new Set());
   if (end !== -1) return end;
 
   return matchSticky(TERNARY, text, index) ? TERNARY.lastIndex : -1;
 }
 
 /**
+ * Whether the shorthand syntax `code` has a string that ends in a backslash
+ * (`search: '\'`), which `skipQuoted()` reads as an escaped quote.
+ */
+export function hasBackslashString(code: string): boolean {
+  return matchBraces(code, 0) === -1 && matchBraces(code, 0, 1, new Set()) !== -1;
+}
+
+/**
  * @param index Position of the opening `{`.
+ * @param from Where to go on matching.
+ * @param failed If given, strings may end in a backslash; collects the strings without a match.
  * @returns Index after the closing `}`, or -1.
  */
-function matchBraces(text: string, index: number): number {
-  let i = index + 1;
+function matchBraces(text: string, index: number, from = index + 1, failed?: Set<number>): number {
+  let i = from;
   while (i < text.length) {
     const char = text[i];
     if (char === '}') return i > index + 1 ? i + 1 : -1;
     if (char === '{') {
       i = matchShorthand(text, i);
     } else if (char === '"' || char === "'") {
+      if (failed) return matchString(text, index, i, failed);
       i = skipQuoted(text, i);
     } else if (char === '\\') {
       // Escaped quotes inside ViewHelper arguments: condition="{a == \"b\"}"
@@ -90,6 +102,37 @@ function matchBraces(text: string, index: number): number {
     }
     if (i === -1) return -1;
   }
+
+  return -1;
+}
+
+/**
+ * Matches the rest of the shorthand syntax starting at `index` from the
+ * string at `start` on. Fluid's pattern for strings backtracks, so `\'` is an
+ * escaped quote or, if that gives no match, a backslash at the end of the
+ * string: `{f:replace(search: '\', replace: '/')}`.
+ *
+ * @returns Index after the closing `}`, or -1.
+ */
+function matchString(text: string, index: number, start: number, failed: Set<number>): number {
+  if (failed.has(start)) return -1;
+  const quote = text[start];
+  const ends: number[] = [];
+  for (let i = start + 1; i < text.length; i++) {
+    if (text[i] === '\\') {
+      i++;
+      if (text[i] === quote) ends.push(i + 1);
+    } else if (text[i] === quote) {
+      ends.push(i + 1);
+      break;
+    }
+  }
+  // Like the greedy pattern, the longest string first.
+  for (let end = ends.pop(); end !== undefined; end = ends.pop()) {
+    const result = matchBraces(text, index, end, failed);
+    if (result !== -1) return result;
+  }
+  failed.add(start);
 
   return -1;
 }
@@ -111,6 +154,8 @@ export function lineIndent(text: string, offset: number): string {
  * string.
  */
 export function linesStartingInString(source: string): boolean[] {
+  // Where its strings end is only known for the expression as a whole, so no line may move.
+  if (source[0] === '{' && hasBackslashString(source)) return source.split('\n').map(() => true);
   const result = [false];
   let quote: string | undefined;
   for (let i = 0; i < source.length; i++) {

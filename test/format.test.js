@@ -254,6 +254,18 @@ describe('shorthand syntax', () => {
     await assertFormat(source, source);
   });
 
+  test('with a string ending in a backslash is kept as written', async () => {
+    const source = String.raw`<div class="a {f:replace(value: b, search: '\', replace: 'x   y')}  c"></div>`;
+    const expected = String.raw`<div class="a {f:replace(value: b, search: '\', replace: 'x   y')} c"></div>`;
+    await assertFormat(source, `${expected}\n`);
+    // The array formatter would take the second string for code.
+    const argument = `${String.raw`<f:a b="{f:x(c: '\', d: '{e:1}')}" />`}\n`;
+    await assertFormat(argument, argument, { fluidArraySpacing: 'always' });
+    // Lines of a string keep their indentation.
+    const multiline = `${String.raw`<div><p>{f:x(a: '\', b: 'one`}\n        two')}</p></div>`;
+    expect(await format(multiline)).toContain(`'one\n        two'`);
+  });
+
   test('is never re-wrapped', async () => {
     const expression = `{f:translate(key: 'x', default: 'A rather long default text that would normally wrap')}`;
     await assertFormat(`<p>Hello ${expression}</p>`, `<p>\n  Hello\n  ${expression}\n</p>\n`);

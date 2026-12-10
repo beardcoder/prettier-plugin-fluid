@@ -48,6 +48,23 @@ describe('shorthand syntax', () => {
     expect(skipQuoted(`'open\\'`, 0)).toBe(-1);
   });
 
+  test('strings may end in a backslash, like in Fluid', () => {
+    // Fluid's pattern backtracks: `\'` is an escaped quote only if that gives a match.
+    for (const code of [
+      String.raw`{f:replace(value: path, search: '\', replace: '/')}`,
+      String.raw`{f:replace(value: path, search: "\", replace: "/")}`,
+      String.raw`{a -> f:format.trim(characters: '\')}`,
+      String.raw`{f:x(a: '\', b: 'it\'s', c: '\')}`,
+    ]) {
+      expect(matchShorthand(`${code} x`, 0)).toBe(code.length);
+    }
+    // Still no Fluid, and not tried in every combination.
+    const text = `{${String.raw`a: 'b\'c', `.repeat(40)};}`;
+    const start = performance.now();
+    expect(matchShorthand(text, 0)).toBe(-1);
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+
   test('ternary expressions and text that is no Fluid', () => {
     const ternary = "{(a && b) ? 'x' : 'y'}";
     expect(matchShorthand(ternary, 0)).toBe(ternary.length);

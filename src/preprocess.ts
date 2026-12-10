@@ -19,7 +19,7 @@ import { formatArrays } from './arrays.js';
 import { type Context, createContext, directiveHint, emit, flush, type PreprocessOptions, replace } from './context.js';
 import { assetElementTags } from './elements.js';
 import { containsFluid, followsDirective, followsIgnoreDirective, scanToken, type Token } from './lexer.js';
-import { escapeRegExp, isDeclaration, matchSticky } from './shorthand.js';
+import { escapeRegExp, hasBackslashString, isDeclaration, matchSticky } from './shorthand.js';
 import {
   findCodeValues,
   findEscapedValues,
@@ -129,7 +129,13 @@ function handle(context: Context, token: Token): boolean {
       const format = context.arrayFormat;
       const inArguments = context.pos < context.argumentsEnd;
 
-      return replace(context, token.end, false, format && ((code) => formatArrays(code, format, inArguments)));
+      return replace(
+        context,
+        token.end,
+        false,
+        // The array formatter reads a string ending in a backslash as an escaped quote.
+        format && ((code) => (hasBackslashString(code) ? code : formatArrays(code, format, inArguments))),
+      );
     }
     case 'ignoreRange':
     // Prettier would re-wrap a CDATA section like text.

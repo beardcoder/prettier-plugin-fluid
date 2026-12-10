@@ -53,9 +53,16 @@ const ASSET_ELEMENTS: ReadonlyMap<string, HtmlTagName> = new Map([
 /**
  * ViewHelpers whose content is kept as written. `f:spaceless` often builds
  * strings (e.g. class lists) where added line breaks would change the output;
- * `f:variable` takes its content, whitespace included, as the value.
+ * `f:variable` takes its content, whitespace included, as the value;
+ * `f:format.nl2br` turns the line breaks of its content into `<br />` and
+ * `f:format.urlencode` encodes every whitespace character.
  */
-const DEFAULT_VERBATIM_VIEWHELPERS: readonly string[] = Object.freeze(['f:spaceless', 'f:variable']);
+const DEFAULT_VERBATIM_VIEWHELPERS: readonly string[] = Object.freeze([
+  'f:format.nl2br',
+  'f:format.urlencode',
+  'f:spaceless',
+  'f:variable',
+]);
 
 /**
  * Tags from typo3/fluid and TYPO3 core that structure a template. `formvh` is

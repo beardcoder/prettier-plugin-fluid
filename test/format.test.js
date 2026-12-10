@@ -566,6 +566,11 @@ describe('verbatim ViewHelpers', () => {
     const source = `<div>\n  <my:classes><f:if condition="{a}">a</f:if> b</my:classes>\n</div>\n`;
     await assertFormat(source, source, { fluidVerbatimViewHelpers: ['my:*'] });
   });
+
+  test('f:format.nl2br and f:format.urlencode content keeps its whitespace', async () => {
+    const source = `<p><f:format.nl2br>{a}\n{b}</f:format.nl2br></p>\n<p><f:format.urlencode>a  b\n c</f:format.urlencode></p>\n`;
+    await assertFormat(source, source);
+  });
 });
 
 describe('fluidIndentRoot: false', () => {

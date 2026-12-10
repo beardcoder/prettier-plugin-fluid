@@ -51,7 +51,7 @@ export const options: Record<keyof FluidOptions, SupportOption> = {
     array: true,
     default: [{ value: [] }],
     description:
-      'Additional ViewHelpers whose element is kept exactly as written, like f:comment. f:spaceless and f:variable always are. Supports * wildcards.',
+      'Additional ViewHelpers whose element is kept exactly as written, like f:comment. f:spaceless, f:variable, f:format.nl2br and f:format.urlencode are by default. Supports * wildcards.',
   },
   fluidIndentRoot: {
     category: 'Fluid',

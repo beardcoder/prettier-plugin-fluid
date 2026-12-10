@@ -594,6 +594,13 @@ describe('ViewHelpers inside tags', () => {
     );
   });
 
+  test('with both quote characters keep the quotes of the attribute', async () => {
+    const expected = `<div class="a <f:if condition="{b} == 'wide'">a--wide</f:if>">x</div>\n`;
+    await assertFormat(expected, expected);
+    // Prettier joins the classes with single spaces.
+    await assertFormat(`<div class="a\n    <f:if condition="{b} == 'wide'">a--wide</f:if>  ">x</div>\n`, expected);
+  });
+
   test('between attributes are kept as written', async () => {
     const source = `<input type="checkbox" <f:if condition="{a}">checked="checked"</f:if> />\n`;
     await assertFormat(source, source);

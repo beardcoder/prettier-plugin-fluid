@@ -268,8 +268,8 @@ function fixAttributeQuotes(text: string, { source, nonce, fragments }: RestoreS
     if (hasRaw(unescapedFull, other)) {
       // No quote character works. Fine if the template already had it so
       // (Fluid accepts it); otherwise refuse to write invalid HTML.
-      if (source.includes(`${quote}${unescapedFull}${quote}`)) return match;
-      if (source.includes(`${other}${unescapedFull}${other}`)) return `=${other}${unescaped}${other}`;
+      if (hasValue(source, unescapedFull, quote)) return match;
+      if (hasValue(source, unescapedFull, other)) return `=${other}${unescaped}${other}`;
       throw new Error(
         `prettier-plugin-fluid: cannot quote the attribute value ${full}: it contains both quote characters. Refusing to write invalid HTML.`,
       );
@@ -277,6 +277,18 @@ function fixAttributeQuotes(text: string, { source, nonce, fragments }: RestoreS
 
     return `=${other}${unescaped}${other}`;
   });
+}
+
+/**
+ * Whether the template has the attribute value in these quotes. Prettier
+ * trims some values (e.g. of `class`) and joins their parts with single
+ * spaces, so whitespace is compared loosely.
+ */
+function hasValue(source: string, value: string, quote: string): boolean {
+  if (source.includes(`${quote}${value}${quote}`)) return true;
+  const parts = value.trim().split(/\s+/).map(escapeRegExp);
+
+  return new RegExp(`${quote}\\s*${parts.join('\\s+')}\\s*${quote}`).test(source);
 }
 
 /** Whether `text` contains `char` without a backslash before it. */

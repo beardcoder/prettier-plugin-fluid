@@ -44,12 +44,6 @@ const VOID_ELEMENTS: ReadonlySet<string> = new Set(htmlVoidTags.filter((name) =>
 /** Elements whose content is text for the HTML parser, not markup. */
 const RAW_TEXT_ELEMENTS: ReadonlySet<string> = new Set<HtmlTagName>(['script', 'style', 'textarea', 'title']);
 
-/** Asset ViewHelpers whose inline content is CSS or JavaScript. */
-const ASSET_ELEMENTS: ReadonlyMap<string, HtmlTagName> = new Map([
-  ['f:asset.css', 'style'],
-  ['f:asset.script', 'script'],
-]);
-
 /**
  * ViewHelpers whose content is kept as written. `f:spaceless` often builds
  * strings (e.g. class lists) where added line breaks would change the output;
@@ -108,21 +102,13 @@ export function isRawTextElement(name: string): boolean {
 }
 
 /**
- * The HTML element (`style`/`script`) an asset ViewHelper such as
- * `f:asset.css` is formatted as, or undefined.
- */
-export function assetElementFor(viewHelper: string): string | undefined {
-  return ASSET_ELEMENTS.get(viewHelper);
-}
-
-/**
- * Whether the content of the element is no markup: raw text elements, asset
- * ViewHelpers and `<f:comment>`.
+ * Whether the content of the element is no markup: raw text elements and
+ * `<f:comment>`. Asset ViewHelpers are in the `ViewHelperRules`.
  *
  * @param name Lowercase for HTML tags, as written for ViewHelpers.
  */
 export function hasTextContent(name: string): boolean {
-  return RAW_TEXT_ELEMENTS.has(name) || ASSET_ELEMENTS.has(name) || name === 'f:comment';
+  return RAW_TEXT_ELEMENTS.has(name) || name === 'f:comment';
 }
 
 /**
@@ -152,24 +138,43 @@ export interface ViewHelperOptions {
   inline?: readonly string[] | undefined;
   /** Additional ViewHelpers whose element is kept exactly as written. */
   verbatim?: readonly string[] | undefined;
+  /** ViewHelpers formatted even though they are verbatim by default. Wins over `verbatim`. */
+  formatted?: readonly string[] | undefined;
+  /** Additional ViewHelpers whose inline content is JavaScript, like `f:asset.script`. */
+  script?: readonly string[] | undefined;
+  /** Additional ViewHelpers whose inline content is CSS, like `f:asset.css`. */
+  style?: readonly string[] | undefined;
 }
 
 export interface ViewHelperRules {
   isBlock: (name: string) => boolean;
   isVerbatim: (name: string) => boolean;
+  /** The HTML element an asset ViewHelper such as `f:asset.css` is formatted as, or undefined. */
+  assetElement: (name: string) => 'script' | 'style' | undefined;
 }
 
 /**
- * The block and verbatim ViewHelpers of one formatting call: the defaults
- * plus the given names. The defaults themselves never change.
+ * The block, verbatim and asset ViewHelpers of one formatting call: the
+ * defaults plus the given names. The defaults themselves never change.
  */
-export function createViewHelperRules({ block = [], inline = [], verbatim = [] }: ViewHelperOptions): ViewHelperRules {
+export function createViewHelperRules({
+  block = [],
+  inline = [],
+  verbatim = [],
+  formatted = [],
+  script = [],
+  style = [],
+}: ViewHelperOptions): ViewHelperRules {
   const isVerbatim = createNameMatcher([...DEFAULT_VERBATIM_VIEWHELPERS, ...verbatim]);
+  const isFormatted = createNameMatcher(formatted);
   const isBlock = createNameMatcher([...DEFAULT_BLOCK_VIEWHELPERS, ...block]);
   const isInline = createNameMatcher(inline);
+  const isScript = createNameMatcher(['f:asset.script', ...script]);
+  const isStyle = createNameMatcher(['f:asset.css', ...style]);
 
   return {
     isBlock: (name: string) => isBlock(name) && !isInline(name),
-    isVerbatim,
+    isVerbatim: (name: string) => isVerbatim(name) && !isFormatted(name),
+    assetElement: (name: string) => (isScript(name) ? 'script' : isStyle(name) ? 'style' : undefined),
   };
 }

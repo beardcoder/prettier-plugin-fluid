@@ -571,6 +571,19 @@ describe('verbatim ViewHelpers', () => {
     const source = `<p><f:format.nl2br>{a}\n{b}</f:format.nl2br></p>\n<p><f:format.urlencode>a  b\n c</f:format.urlencode></p>\n`;
     await assertFormat(source, source);
   });
+
+  test('fluidFormattedViewHelpers formats ViewHelpers that are verbatim by default', async () => {
+    const source = `<f:spaceless><div><p>a</p></div></f:spaceless>`;
+    await assertFormat(source, `${source}\n`);
+    await assertFormat(source, `<f:spaceless>\n  <div><p>a</p></div>\n</f:spaceless>\n`, {
+      fluidFormattedViewHelpers: ['f:space*'],
+    });
+    // Wins over fluidVerbatimViewHelpers.
+    await assertFormat(`<my:a><p>  x  </p></my:a>`, `<my:a><p>x</p></my:a>\n`, {
+      fluidVerbatimViewHelpers: ['my:*'],
+      fluidFormattedViewHelpers: ['my:a'],
+    });
+  });
 });
 
 describe('fluidIndentRoot: false', () => {
@@ -728,6 +741,24 @@ describe('fluidIndentRoot: false', () => {
 });
 
 describe('f:asset.css / f:asset.script', () => {
+  test('fluidScriptViewHelpers and fluidStyleViewHelpers format the content of other ViewHelpers', async () => {
+    const source = `<v:asset.script name="a">foo( 1 )</v:asset.script><my:css.inline>.a { margin: 0 ; }</my:css.inline>`;
+    await assertFormat(source, `${source}\n`);
+    await assertFormat(
+      source,
+      `<v:asset.script name="a">\n  foo(1);\n</v:asset.script>\n<my:css.inline>\n  .a {\n    margin: 0;\n  }\n</my:css.inline>\n`,
+      { fluidScriptViewHelpers: ['v:asset.script'], fluidStyleViewHelpers: ['my:css.*'] },
+    );
+  });
+
+  test('a conditional wrapper check skips the content of custom asset ViewHelpers', async () => {
+    await assertFormat(
+      `<f:if condition="{a}"><my:js>if (a<b) x("<div>")</my:js></f:if>`,
+      `<f:if condition="{a}">\n  <my:js>\n    if (a < b) x("<div>");\n  </my:js>\n</f:if>\n`,
+      { fluidScriptViewHelpers: ['my:js'] },
+    );
+  });
+
   test('inline content is formatted as CSS and JavaScript', async () => {
     await assertFormat(
       `<div><f:asset.css identifier="a">.a  >  .b { margin: 0 ; }</f:asset.css><f:asset.script identifier="b">foo( 1 )</f:asset.script></div>`,

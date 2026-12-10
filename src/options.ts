@@ -11,6 +11,9 @@ export interface FluidOptions {
   fluidBlockViewHelpers?: string[] | undefined;
   fluidInlineViewHelpers?: string[] | undefined;
   fluidVerbatimViewHelpers?: string[] | undefined;
+  fluidFormattedViewHelpers?: string[] | undefined;
+  fluidScriptViewHelpers?: string[] | undefined;
+  fluidStyleViewHelpers?: string[] | undefined;
   fluidIndentRoot?: boolean | undefined;
   fluidRootAttributePerLine?: boolean | undefined;
   fluidFinalNewline?: boolean | undefined;
@@ -52,6 +55,30 @@ export const options: Record<keyof FluidOptions, SupportOption> = {
     default: [{ value: [] }],
     description:
       'Additional ViewHelpers whose element is kept exactly as written, like f:comment. f:spaceless, f:variable, f:format.nl2br and f:format.urlencode are by default. Supports * wildcards.',
+  },
+  fluidFormattedViewHelpers: {
+    category: 'Fluid',
+    type: 'string',
+    array: true,
+    default: [{ value: [] }],
+    description:
+      'ViewHelpers whose content is formatted even if it is kept as written by default, e.g. f:spaceless around markup. Supports * wildcards.',
+  },
+  fluidScriptViewHelpers: {
+    category: 'Fluid',
+    type: 'string',
+    array: true,
+    default: [{ value: [] }],
+    description:
+      'Additional ViewHelpers whose inline content is formatted as JavaScript, like f:asset.script. Supports * wildcards.',
+  },
+  fluidStyleViewHelpers: {
+    category: 'Fluid',
+    type: 'string',
+    array: true,
+    default: [{ value: [] }],
+    description:
+      'Additional ViewHelpers whose inline content is formatted as CSS, like f:asset.css. Supports * wildcards.',
   },
   fluidIndentRoot: {
     category: 'Fluid',

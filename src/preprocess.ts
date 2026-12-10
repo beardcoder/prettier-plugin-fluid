@@ -15,7 +15,13 @@
  * and produces the placeholders and the intermediate HTML.
  */
 import { type ArrayFormat, type ArraySpacing, formatArrays, toArrayFormat } from './arrays.js';
-import { assetElementFor, assetElementTags, createViewHelperRules, hasTextContent, isVoidElement } from './elements.js';
+import {
+  assetElementTags,
+  createViewHelperRules,
+  hasTextContent,
+  isVoidElement,
+  type ViewHelperRules,
+} from './elements.js';
 import {
   containsFluid,
   escapeRegExp,
@@ -49,6 +55,12 @@ export interface PreprocessOptions {
   inlineViewHelpers?: readonly string[] | undefined;
   /** Additional ViewHelpers whose element is kept exactly as written, like `<f:comment>`. */
   verbatimViewHelpers?: readonly string[] | undefined;
+  /** ViewHelpers formatted even though they are verbatim by default. Wins over `verbatimViewHelpers`. */
+  formattedViewHelpers?: readonly string[] | undefined;
+  /** Additional ViewHelpers whose inline content is JavaScript, like `f:asset.script`. */
+  scriptViewHelpers?: readonly string[] | undefined;
+  /** Additional ViewHelpers whose inline content is CSS, like `f:asset.css`. */
+  styleViewHelpers?: readonly string[] | undefined;
   /**
    * Multi-line expressions get placeholders wider than this, so a tag
    * containing one always breaks its attributes.
@@ -100,7 +112,7 @@ function createHint(source: string, directive: string): string {
  * not just the opening `<div>` of a conditional wrapper. Deliberately strict:
  * implied end tags (`<li>a<li>b`) also count as unbalanced.
  */
-function isBalancedHtml(text: string): boolean {
+function isBalancedHtml(text: string, assetElement: ViewHelperRules['assetElement']): boolean {
   const stack: string[] = [];
   let i = 0;
   while (i < text.length) {
@@ -132,7 +144,7 @@ function isBalancedHtml(text: string): boolean {
     if (tag.closing) {
       if (stack.pop() !== name) return false;
     } else if (!tag.selfClosing && !isVoidElement(name)) {
-      if (hasTextContent(name)) {
+      if (hasTextContent(name) || assetElement(name)) {
         // Skip content that is no markup.
         const close = text.indexOf(`</${tag.name}`, i);
         if (close === -1) return false;
@@ -148,8 +160,9 @@ function isBalancedHtml(text: string): boolean {
 /** The state of one `preprocess()` call. */
 interface Context {
   source: string;
-  isBlockViewHelper: (name: string) => boolean;
-  isVerbatimViewHelper: (name: string) => boolean;
+  isBlockViewHelper: ViewHelperRules['isBlock'];
+  isVerbatimViewHelper: ViewHelperRules['isVerbatim'];
+  assetElement: ViewHelperRules['assetElement'];
   printWidth: number;
   arrayFormat: ArrayFormat | undefined;
   nonce: string;
@@ -235,6 +248,9 @@ function createContext(
     blockViewHelpers,
     inlineViewHelpers,
     verbatimViewHelpers,
+    formattedViewHelpers,
+    scriptViewHelpers,
+    styleViewHelpers,
     printWidth = 80,
     arraySpacing = 'preserve',
     arraySpacingInStrings = false,
@@ -244,12 +260,16 @@ function createContext(
     block: blockViewHelpers,
     inline: inlineViewHelpers,
     verbatim: verbatimViewHelpers,
+    formatted: formattedViewHelpers,
+    script: scriptViewHelpers,
+    style: styleViewHelpers,
   });
 
   return {
     source,
     isBlockViewHelper: viewHelpers.isBlock,
     isVerbatimViewHelper: viewHelpers.isVerbatim,
+    assetElement: viewHelpers.assetElement,
     printWidth,
     arrayFormat: toArrayFormat(arraySpacing, arraySpacingInStrings),
     nonce: createNonce(source),
@@ -450,7 +470,7 @@ function viewHelperTag(context: Context, tag: ViewHelperTag): boolean {
       const body = context.source.slice(element.body.start, element.body.end);
       // A conditional wrapper like `<f:if …><div></f:if>` cannot be
       // formatted as HTML; keep the whole element as written.
-      if (!isBalancedHtml(body)) return replace(context, element.end, 'verbatim');
+      if (!isBalancedHtml(body, context.assetElement)) return replace(context, element.end, 'verbatim');
       context.checkedUntil = element.end;
     }
   }
@@ -495,8 +515,8 @@ function rawTextElement(context: Context, body: SourceRange): void {
 }
 
 /**
- * Turns `<f:asset.css>`/`<f:asset.script>` with inline content into
- * `<style>`/`<script>`, so Prettier formats the content as CSS/JavaScript.
+ * Turns asset ViewHelpers (`<f:asset.css>`, `<f:asset.script>` and the
+ * configured ones) with inline content into `<style>`/`<script>`, so Prettier formats the content as CSS/JavaScript.
  */
 function asset(context: Context, tag: ViewHelperTag, name: string): boolean {
   const end = context.pos + tag.end - tag.start;
@@ -507,7 +527,7 @@ function asset(context: Context, tag: ViewHelperTag, name: string): boolean {
 
     return true;
   }
-  const htmlName = assetElementFor(name);
+  const htmlName = context.assetElement(name);
   const element = htmlName && findViewHelperElement(context.source, context.pos, name);
   if (!htmlName || !element) return false;
   const body = context.source.slice(element.body.start, element.body.end);

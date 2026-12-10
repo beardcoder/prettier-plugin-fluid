@@ -370,6 +370,14 @@ describe('fluidArraySpacing', () => {
   const always = { fluidArraySpacing: 'always' };
   const never = { fluidArraySpacing: 'never' };
 
+  test('arguments named like event handlers are arguments like any other', async () => {
+    await assertFormat(
+      `<my:vh onlyIf="{a: 1,b: 2}" options="{a: 1,b: 2}" />`,
+      `<my:vh onlyIf="{ a: 1, b: 2 }" options="{ a: 1, b: 2 }" />\n`,
+      always,
+    );
+  });
+
   test('preserve (default) keeps arrays as written', async () => {
     const source = `<f:render partial="Card" arguments="{1:tree,2:house}" />\n`;
     await assertFormat(source, source);

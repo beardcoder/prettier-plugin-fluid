@@ -50,7 +50,7 @@ export function preprocess(source: string, options: PreprocessOptions = {}): { h
     const escapedValueEnd = context.escapedValues.get(context.pos);
     if (escapedValueEnd !== undefined) {
       context.escapedValues.delete(context.pos);
-      replace(context, escapedValueEnd, false);
+      replace(context, escapedValueEnd, false, codeValueFormat(context));
       continue;
     }
     if (context.pos === context.rawTextBody?.start) {
@@ -284,6 +284,17 @@ function asset(context: Context, tag: ViewHelperTag, name: string): boolean {
   context.rawTextBody = element.body;
 
   return true;
+}
+
+/**
+ * Formats the arrays in a `style` or `on…` argument at the current position:
+ * every argument whose name starts with "on" counts as one.
+ */
+function codeValueFormat(context: Context): ((code: string) => string) | undefined {
+  const format = context.arrayFormat;
+  const isCode = context.codeValues.some(({ start }) => start === context.pos);
+
+  return format && isCode ? (code) => formatArrays(code, format, true) : undefined;
 }
 
 /**

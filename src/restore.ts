@@ -255,6 +255,14 @@ function fixAttributeQuotes(text: string, { source, nonce, fragments }: RestoreS
         // Unknown placeholders are reported by `restore()`.
         fragments[Number(id)]?.source ?? match,
     );
+    // Backslash escapes are written for the outer quotes, so those stay as in the template.
+    if (
+      full.includes(`\\${other}`) &&
+      !source.includes(`${quote}${full}${quote}`) &&
+      source.includes(`${other}${full}${other}`)
+    ) {
+      return `=${other}${value}${other}`;
+    }
     if (!hasRaw(full, quote)) return match;
     const entity = quote === '"' ? '&quot;' : '&apos;';
     const unescaped = value.replaceAll(entity, quote);
@@ -263,6 +271,7 @@ function fixAttributeQuotes(text: string, { source, nonce, fragments }: RestoreS
       // No quote character works. Fine if the template already had it so
       // (Fluid accepts it); otherwise refuse to write invalid HTML.
       if (source.includes(`${quote}${unescapedFull}${quote}`)) return match;
+      if (source.includes(`${other}${unescapedFull}${other}`)) return `=${other}${unescaped}${other}`;
       throw new Error(
         `prettier-plugin-fluid: cannot quote the attribute value ${full}: it contains both quote characters. Refusing to write invalid HTML.`,
       );

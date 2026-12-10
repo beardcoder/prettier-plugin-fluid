@@ -462,6 +462,18 @@ describe('attribute quotes', () => {
     expect(() => restore(broken, state)).toThrow(/cannot quote the attribute value/);
   });
 
+  test('values with both quote characters keep single quotes', async () => {
+    const source = `<div data-json='{"a": "{f:translate(key: 'x')}"}'>x</div>\n`;
+    await assertFormat(source, source);
+  });
+
+  test('backslash-escaped quotes keep the quotes they are escaped for', async () => {
+    await assertFormat(
+      `<f:render partial='A' arguments='{a: \\'b\\'}' />`,
+      `<f:render partial="A" arguments='{a: \\'b\\'}' />\n`,
+    );
+  });
+
   test('quote entities are kept as written', async () => {
     for (const source of [
       `<div data-options="{&quot;id&quot;: {uid}, &quot;open&quot;: true}"></div>\n`,

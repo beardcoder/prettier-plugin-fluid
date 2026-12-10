@@ -135,6 +135,13 @@ describe('layout', () => {
     );
   });
 
+  test('prettier-ignore-start without end does not repeat the closing tags it contains', async () => {
+    await assertFormat(
+      `<div>\n<p>a   b</p>\n<!-- prettier-ignore-start -->\n<p>c   d</p>\n</div>\n`,
+      `<div>\n  <p>a b</p>\n  <!-- prettier-ignore-start -->\n<p>c   d</p>\n</div>\n`,
+    );
+  });
+
   test('user display comments win over the default', async () => {
     await assertFormat(
       `<span><!-- display: inline --><f:if condition="{a}">x</f:if></span>`,

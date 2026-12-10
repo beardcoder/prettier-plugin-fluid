@@ -11,7 +11,7 @@ export type { ArraySpacing } from './arrays.js';
 export type { FluidOptions } from './options.js';
 export { languages, options };
 
-const { hardline, join } = doc.builders;
+const { hardline, join, literalline } = doc.builders;
 
 interface FluidRoot {
   type: 'root';
@@ -45,7 +45,8 @@ export const printers: Record<string, Printer<FluidRoot>> = {
     print({ node }, options: ParserOptions<FluidRoot> & FluidOptions) {
       const lines = node.formatted.trimEnd().split('\n');
       if (lines.length === 1 && lines[0] === '') return '';
-      const content = join(hardline, lines);
+      // `hardline` would trim the whitespace before it, also in verbatim content.
+      const content = join(literalline, lines);
 
       return options.fluidFinalNewline === false ? content : [content, hardline];
     },

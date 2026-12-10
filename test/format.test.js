@@ -450,6 +450,11 @@ describe('attribute quotes', () => {
 });
 
 describe('verbatim ViewHelpers', () => {
+  test('whitespace at the end of a line is kept in content kept as written', async () => {
+    const source = `<f:variable name="x">a   \nb\t\nc</f:variable>\n<pre>\na   \nb</pre>\n`;
+    await assertFormat(source, source);
+  });
+
   test('f:spaceless content is kept as written', async () => {
     const source = `<div>\n  <f:spaceless><f:if condition="{a}">text-bg-{b}</f:if> <f:if condition="{c}">x</f:if></f:spaceless>\n</div>\n`;
     await assertFormat(source, source);

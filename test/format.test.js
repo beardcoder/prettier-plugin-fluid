@@ -601,6 +601,11 @@ describe('ViewHelpers inside tags', () => {
     await assertFormat(`<div class="a\n    <f:if condition="{b} == 'wide'">a--wide</f:if>  ">x</div>\n`, expected);
   });
 
+  test('in an argument with backslash-escaped quotes are kept as written', async () => {
+    const source = `${String.raw`<my:code source="<f:image src=\"a.png\" />" />`}\n`;
+    await assertFormat(source, source);
+  });
+
   test('between attributes are kept as written', async () => {
     const source = `<input type="checkbox" <f:if condition="{a}">checked="checked"</f:if> />\n`;
     await assertFormat(source, source);

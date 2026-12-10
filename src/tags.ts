@@ -136,6 +136,9 @@ function scanTagEnd(text: string, index: number): number {
       i = skipAttributeValue(text, i);
       if (i === -1) return -1;
       i--;
+    } else if (text[i] === '\\' && (text[i + 1] === '"' || text[i + 1] === "'")) {
+      // The quotes of a ViewHelper tag in an argument: source="<f:image src=\"a.png\" />"
+      i++;
     } else if (text[i] === '>') {
       return i + 1;
     }

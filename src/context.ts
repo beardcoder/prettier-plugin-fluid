@@ -96,6 +96,8 @@ export interface Context {
   checkedUntil: number;
   /** End of the element or tag that Prettier prints as written, after a `prettier-ignore` comment. */
   ignoredUntil: number;
+  /** Whether the template ends in code kept as written that lacks its end, e.g. an unclosed `<f:comment>`. */
+  openEnd: boolean;
   /** Closing asset tags to rename, by source position. */
   assetCloses: Map<number, string>;
   /** HTML offsets of renamed asset tags and their original names. */
@@ -155,6 +157,7 @@ export function createContext(
     rawTextBody: undefined,
     checkedUntil: 0,
     ignoredUntil: 0,
+    openEnd: false,
     assetCloses: new Map(),
     assetTags: new Map(),
     escapedValues: new Map(),

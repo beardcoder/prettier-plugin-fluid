@@ -76,6 +76,7 @@ export function preprocess(source: string, options: PreprocessOptions = {}): { h
     fragments: context.fragments,
     segments: context.segments,
     rawTextTags: { count: 0, assets: new Map() },
+    openEnd: context.openEnd,
   };
   const html = context.output.join('');
   for (const match of html.matchAll(assetElementTags())) {
@@ -134,6 +135,16 @@ function quoteEntity(context: Context): boolean {
 }
 
 /**
+ * Keeps the code of `token` as written. Without its end, it runs up to the
+ * end of the template.
+ */
+function keep(context: Context, token: SourceRange & { terminated: boolean }, kind: 'verbatim' | 'fluidComment'): true {
+  context.openEnd = !token.terminated;
+
+  return replace(context, token.end, kind);
+}
+
+/**
  * Protects or rewrites the construct at the current position.
  *
  * @returns Whether the position moved past it; otherwise the scan goes on
@@ -160,16 +171,16 @@ function handle(context: Context, token: Token): boolean {
     case 'ignoreRange':
     // Prettier would re-wrap a CDATA section like text.
     case 'cdata':
-      return replace(context, token.end, 'verbatim');
+      return keep(context, token, 'verbatim');
     case 'comment':
       // Prettier formats the markup in a conditional comment, which Fluid still parses.
-      if (context.source.startsWith('<!--[if', token.start)) return replace(context, token.end, 'verbatim');
+      if (context.source.startsWith('<!--[if', token.start)) return keep(context, token, 'verbatim');
       // Fluid and Prettier both keep it as-is.
       context.pos = token.end;
 
       return true;
     case 'fluidComment':
-      replace(context, token.end, followsIgnoreDirective(context.source, context.pos) ? 'verbatim' : 'fluidComment');
+      keep(context, token, followsIgnoreDirective(context.source, context.pos) ? 'verbatim' : 'fluidComment');
       if (token.directive) {
         // Prettier only sees the placeholder, so the directive is repeated
         // as a hint that applies to the next node. The line break keeps the

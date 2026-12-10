@@ -23,10 +23,9 @@ export function restore(formatted: string, state: RestoreState, layout = DEFAULT
   /** Comment placeholders Prettier took out of their `<!-- -->`. */
   const unwrapped: string[] = [];
 
-  // Verbatim code up to the end of the template contains every closing tag
-  // that follows; what Prettier printed after it are tags it closed itself.
-  const last = fragments.at(-1);
-  if (last?.comment && state.source.endsWith(last.source)) {
+  // Code kept as written up to the end of the template contains every closing
+  // tag that follows; what Prettier printed after it are tags it closed itself.
+  if (state.openEnd) {
     const end = formatted.indexOf('-->', formatted.lastIndexOf(`${nonce}${fragments.length - 1}`));
     if (end !== -1) formatted = formatted.slice(0, end + 3);
   }

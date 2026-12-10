@@ -25,9 +25,9 @@ export type Token =
    * From `<!-- prettier-ignore-start -->` to `<!-- prettier-ignore-end -->`
    * (or the end of the text), also in `<f:comment>`.
    */
-  | { kind: 'ignoreRange'; start: number; end: number }
+  | { kind: 'ignoreRange'; start: number; end: number; terminated: boolean }
   /** `<!-- … -->` or `<![CDATA[ … ]]>`, up to the end of the text if unterminated. */
-  | { kind: 'comment' | 'cdata'; start: number; end: number }
+  | { kind: 'comment' | 'cdata'; start: number; end: number; terminated: boolean }
   /**
    * A (nested) `<f:comment>` element, up to the end of the text if unclosed.
    * `directive` is the Prettier directive it only consists of, e.g.
@@ -37,6 +37,7 @@ export type Token =
       kind: 'fluidComment';
       start: number;
       end: number;
+      terminated: boolean;
       directive: string | undefined;
     }
   /** The start of a ViewHelper tag: `<f:if` or `</f:if`, without attributes. */
@@ -137,7 +138,10 @@ export function scanToken(text: string, index: number): Token | undefined {
 function scanMatch(kind: 'comment' | 'cdata', regex: RegExp, text: string, index: number): Token | undefined {
   const match = matchSticky(regex, text, index);
 
-  return match ? { kind, start: index, end: index + match[0].length } : undefined;
+  if (!match) return undefined;
+  const end = index + match[0].length;
+
+  return { kind, start: index, end, terminated: text.startsWith(kind === 'cdata' ? ']]>' : '-->', end - 3) };
 }
 
 /**
@@ -150,9 +154,9 @@ function scanIgnoreRange(text: string, index: number): Token | undefined {
   if (!start) return undefined;
   const endMarker = ignoreRangeMarker('end', 'g');
   endMarker.lastIndex = index + start[0].length;
-  const end = endMarker.exec(text) ? endMarker.lastIndex : text.length;
+  const terminated = endMarker.exec(text) !== null;
 
-  return { kind: 'ignoreRange', start: index, end };
+  return { kind: 'ignoreRange', start: index, end: terminated ? endMarker.lastIndex : text.length, terminated };
 }
 
 function scanFluidComment(text: string, index: number): Token | undefined {
@@ -163,6 +167,7 @@ function scanFluidComment(text: string, index: number): Token | undefined {
       kind: 'fluidComment',
       start: index,
       end: index + open[0].length,
+      terminated: true,
       directive: undefined,
     };
   }
@@ -178,7 +183,7 @@ function scanFluidComment(text: string, index: number): Token | undefined {
   const end = depth === 0 ? tags.lastIndex : text.length;
   const directive = FLUID_DIRECTIVE_COMMENT.exec(text.slice(index, end))?.[1];
 
-  return { kind: 'fluidComment', start: index, end, directive };
+  return { kind: 'fluidComment', start: index, end, terminated: depth === 0, directive };
 }
 
 function scanViewHelperTag(text: string, index: number): Token | undefined {

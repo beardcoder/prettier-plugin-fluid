@@ -121,6 +121,18 @@ describe('layout', () => {
     );
   });
 
+  test('code kept as written at the end of a template without a final line break', async () => {
+    // Formatting adds the line break; the result must not depend on it.
+    await assertFormat(
+      `<div>\n<p>a</p>\n<f:comment>x</f:comment>`,
+      `<div>\n  <p>a</p>\n  <f:comment>x</f:comment>\n</div>\n`,
+    );
+    await assertFormat(
+      `<div>\n<p>a</p>\n<!-- prettier-ignore-start -->\n</div>\n<!-- prettier-ignore-end -->`,
+      `<div>\n  <p>a</p>\n  <!-- prettier-ignore-start -->\n</div>\n<!-- prettier-ignore-end -->\n</div>\n`,
+    );
+  });
+
   test('prettier-ignore-start/end also works inside f:comment', async () => {
     await assertFormat(
       `<div>\n<f:comment><!-- prettier-ignore-start --></f:comment>\n<b   class="{a -> f:format.raw()}">keep   this</b>\n<f:comment><!-- prettier-ignore-end --></f:comment>\n<f:if condition="{a}"><p>  x  </p></f:if>\n</div>`,
@@ -140,6 +152,12 @@ describe('layout', () => {
       `<div>\n<p>a   b</p>\n<!-- prettier-ignore-start -->\n<p>c   d</p>\n</div>\n`,
       `<div>\n  <p>a b</p>\n  <!-- prettier-ignore-start -->\n<p>c   d</p>\n</div>\n`,
     );
+  });
+
+  test('an f:comment or CDATA section without end does not repeat the closing tags it contains', async () => {
+    await assertFormat(`<div>\n<p>a</p>\n<f:comment>\n</div>\n`, `<div>\n  <p>a</p>\n  <f:comment>\n  </div>\n`);
+    await assertFormat(`<div>\n<p>a</p>\n<f:comment>x`, `<div>\n  <p>a</p>\n  <f:comment>x\n`);
+    await assertFormat(`<div>\n<p>a</p>\n<![CDATA[ x\n</div>\n`, `<div>\n  <p>a</p>\n  <![CDATA[ x\n</div>\n`);
   });
 
   test('user display comments win over the default', async () => {

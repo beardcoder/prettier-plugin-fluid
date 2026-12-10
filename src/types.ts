@@ -61,6 +61,8 @@ export interface RestoreState {
   segments: Segment[];
   /** `<f:asset.css>`/`<f:asset.script>` tags temporarily turned into `<style>`/`<script>`. */
   rawTextTags: RawTextTags;
+  /** Whether the template ends in code kept as written that lacks its end, e.g. an unclosed `<f:comment>`. */
+  openEnd: boolean;
 }
 
 /** Prettier options `restore()` lays out tags with. */

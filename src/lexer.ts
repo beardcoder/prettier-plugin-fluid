@@ -526,6 +526,8 @@ export function findRootElement(text: string): RootElement | undefined {
   const open = /^((?:\s*(?:<!--[\s\S]*?-->|<!doctype\b[^>]*>))*)\s*<([a-zA-Z][\w-]*)(?=[\s/>])/i.exec(text);
   if (!open) return undefined;
   const [match, prefix, name] = open;
+  // An ignore directive applies to the root tag, so it is no root to format on its own.
+  if (prefix.includes('prettier-ignore')) return undefined;
   const openStart = match.length - name.length - 1;
   const openEnd = findTagEnd(text, openStart);
   if (openEnd === -1 || text[openEnd - 2] === '/') return undefined;

@@ -483,6 +483,14 @@ describe('verbatim ViewHelpers', () => {
 describe('fluidIndentRoot: false', () => {
   const options = { fluidIndentRoot: false };
 
+  test('prettier-ignore comments before the root tag still apply', async () => {
+    const root = `<fluid data-namespace-typo3-fluid="true">\n<p>a   b</p>\n</fluid>\n`;
+    for (const directive of ['prettier-ignore', 'prettier-ignore-start']) {
+      const source = `<!-- ${directive} -->\n${root}`;
+      await assertFormat(source, source, options);
+    }
+  });
+
   test('does not indent the content of <fluid>', async () => {
     await assertFormat(
       `<fluid data-namespace-typo3-fluid="true" xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers">\n<f:if condition="{a}"><p>x</p></f:if>\n</fluid>`,

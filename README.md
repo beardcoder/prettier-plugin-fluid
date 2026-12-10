@@ -18,12 +18,14 @@
   [are configurable](#custom-viewhelpers).
 - **Formats inline assets.** The content of `<f:asset.css>` and
   `<f:asset.script>` is formatted as CSS and JavaScript, just like `<style>`
-  and `<script>`.
+  and `<script>`. Other asset ViewHelpers [are configurable](#asset-viewhelpers).
 - **Safe by design.** Some parts are kept verbatim: `<f:comment>` content
   (its lines only move with the comment's indentation), CDATA sections,
-  conditional wrappers like `<f:if …><div></f:if>`, and `<script>`/`<style>`/`<f:asset.*>` blocks that contain Fluid
-  code. If formatting would ever drop Fluid code, the plugin fails instead of
-  writing the file.
+  conditional comments (`<!--[if mso]>…<![endif]-->`), conditional wrappers
+  like `<f:if …><div></f:if>`, ViewHelper tags inside another tag
+  (`<div class="a <f:if …>b</f:if>">`), and `<script>`/`<style>`/`<title>`/`<f:asset.*>`
+  blocks that contain Fluid code. If formatting would ever drop Fluid code,
+  the plugin fails instead of writing the file.
 - **Helpful errors.** When a template is invalid HTML, the error points at the
   line and column in your template.
 
@@ -150,6 +152,9 @@ moves them to the front.
 | `fluidBlockViewHelpers`      | `[]`         | Additional ViewHelpers laid out as blocks. Supports `*` wildcards.                                       |
 | `fluidInlineViewHelpers`     | `[]`         | ViewHelpers laid out inline even if they are blocks by default. Takes precedence.                        |
 | `fluidVerbatimViewHelpers`   | `[]`         | Custom ViewHelpers kept exactly as written, like `f:comment`, `f:spaceless`, `f:variable`. Wildcards ok. |
+| `fluidFormattedViewHelpers`  | `[]`         | ViewHelpers formatted even if they are kept as written by default. Takes precedence. Wildcards ok.       |
+| `fluidScriptViewHelpers`     | `[]`         | Additional ViewHelpers whose inline content is JavaScript, like `f:asset.script`. Wildcards ok.          |
+| `fluidStyleViewHelpers`      | `[]`         | Additional ViewHelpers whose inline content is CSS, like `f:asset.css`. Wildcards ok.                    |
 | `fluidIndentRoot`            | `true`       | Indent the content of the root `<fluid>` tag. See [root tag](#root-tag).                                 |
 | `fluidRootAttributePerLine`  | `false`      | With `fluidIndentRoot: false`: put every attribute of the root tag on its own line.                      |
 | `fluidFinalNewline`          | `true`       | End the file with a line break. `false` omits it, e.g. for projects whose templates have none.           |
@@ -234,14 +239,28 @@ default; add `"fluidArraySpacingInStrings": true` to format their arrays, too:
 Some ViewHelpers produce strings instead of markup, e.g. a class list built
 with `<f:if>` inside `<f:spaceless>`, or the value of `<f:variable>` given as
 its content. Added line breaks or indentation would end up in that string. The
-content of `f:spaceless` and `f:variable` is therefore kept exactly as written,
-like `f:comment`. Add your own ViewHelpers of this kind:
+content of `f:spaceless`, `f:variable`, `f:format.nl2br` and
+`f:format.urlencode` is therefore kept exactly as written, like `f:comment`.
+Add your own ViewHelpers of this kind:
 
 ```json
 {
   "fluidVerbatimViewHelpers": ["my:classList", "my:format.*"]
 }
 ```
+
+To format one of them anyway, e.g. `f:spaceless` around markup:
+
+```json
+{
+  "fluidFormattedViewHelpers": ["f:spaceless"]
+}
+```
+
+Namespace declarations and parser modifiers (`{namespace my=Vendor\Ext\ViewHelpers}`,
+`{escaping off}`, `{parsing off}`) stay on lines of their own. Quote entities
+in attribute values (`&quot;`, `&apos;`) are kept, as decoding them could turn
+text into Fluid syntax.
 
 ### Custom ViewHelpers
 
@@ -266,6 +285,21 @@ Custom ViewHelpers that wrap markup should usually be added:
 
 To change the layout of a single tag, put `<!-- display: inline -->` or
 `<!-- display: block -->` in front of it.
+
+### Asset ViewHelpers
+
+The inline content of `f:asset.script` and `f:asset.css` is formatted as
+JavaScript and CSS. Add ViewHelpers that take the same kind of content, e.g.
+those of EXT:vhs:
+
+```json
+{
+  "fluidScriptViewHelpers": ["v:asset.script"],
+  "fluidStyleViewHelpers": ["v:asset.style"]
+}
+```
+
+Content with Fluid code or a CDATA section is kept as written.
 
 ### Ignoring code
 
@@ -298,7 +332,8 @@ packages/*/Resources/Private/Partials/Legacy/**
 ```
 
 The plugin also supports `requirePragma` and `insertPragma`
-(`<!-- @format -->`).
+(`<!-- @format -->`), and from Prettier 3.6 on `checkIgnorePragma`
+(`<!-- @noformat -->`).
 
 ## Limitations
 
@@ -314,10 +349,21 @@ The plugin also supports `requirePragma` and `insertPragma`
   reason, elements with implied end tags inside a ViewHelper (`<li>a<li>b`) are
   kept as written.
 
-- **Invalid HTML elsewhere fails.** Examples are Fluid tags inside another
-  tag's attribute list, or a tag that is never closed. Such templates fail with
-  an error that points at the line and column in the template. Restructure
+- **Invalid HTML elsewhere fails.** Examples are a tag that is never closed,
+  or a tag name built with Fluid (`<{f:if(…)} class="a">`). Such templates fail
+  with an error that points at the line and column in the template. Restructure
   them, or exclude them with `<!-- prettier-ignore -->` or `.prettierignore`.
+
+- **ViewHelper tags inside another tag are kept as written**, in an attribute
+  value as well as between attributes:
+
+  ```html
+  <input type="checkbox" <f:if condition="{checked}">checked</f:if> />
+  ```
+
+  If the ViewHelper tag uses the quotes of the attribute around it
+  (`class="a <f:if condition="{b}">c</f:if>"`), the attribute is switched to
+  single quotes, which is what Fluid and the HTML parser both read correctly.
 
 - **Prettier itself changes some HTML**, just as for plain HTML files:
   - Void elements are self-closed: `<img>` → `<img />`, `<br>` → `<br />`.
@@ -346,7 +392,8 @@ The plugin also supports `requirePragma` and `insertPragma`
 - Multi-line Fluid expressions keep their line breaks. A tag containing one
   always puts each attribute on its own line, and the expression's lines move
   along with the tag's indentation.
-- Range formatting always formats the whole file.
+- Range formatting (`--range-start`, `--range-end`, "Format Selection") is not
+  supported: the template is left unchanged.
 
 ## How it works
 

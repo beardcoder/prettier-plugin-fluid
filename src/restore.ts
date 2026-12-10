@@ -15,7 +15,9 @@ const DEFAULT_LAYOUT: TagLayout = { tabWidth: 2, useTabs: false, bracketSameLine
 /** Reverses `preprocess()` on the formatted HTML. */
 export function restore(formatted: string, state: RestoreState, layout = DEFAULT_LAYOUT): string {
   const { nonce, hints, fragments } = state;
-  const hint = new RegExp(`(?:${hints.map(escapeRegExp).join('|')})(?:\\n[ \\t]*)?`, 'g');
+  const hintPattern = hints.map(escapeRegExp).join('|');
+  // With the line break after it; before a blank line, the hint's whole line.
+  const hint = new RegExp(`^[ \\t]*(?:${hintPattern})\\n(?=\\n)|(?:${hintPattern})(?:\\n[ \\t]*)?`, 'gm');
   const placeholder = new RegExp(`(<!--)?${nonce}(\\d+)_*${nonce}(-->)?`, 'g');
   // Equal code shares a placeholder, so compare how often each one occurs.
   const counts = fragments.map(() => 0);

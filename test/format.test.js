@@ -133,6 +133,13 @@ describe('layout', () => {
     );
   });
 
+  test('a blank line after a directive in f:comment stays empty', async () => {
+    await assertFormat(
+      `<div>\n<f:comment><!-- prettier-ignore --></f:comment>\n\n<p>   x</p>\n</div>\n`,
+      `<div>\n  <f:comment><!-- prettier-ignore --></f:comment>\n\n  <p>   x</p>\n</div>\n`,
+    );
+  });
+
   test('prettier-ignore-start/end also works inside f:comment', async () => {
     await assertFormat(
       `<div>\n<f:comment><!-- prettier-ignore-start --></f:comment>\n<b   class="{a -> f:format.raw()}">keep   this</b>\n<f:comment><!-- prettier-ignore-end --></f:comment>\n<f:if condition="{a}"><p>  x  </p></f:if>\n</div>`,

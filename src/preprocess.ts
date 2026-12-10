@@ -19,6 +19,7 @@ import { assetElementFor, assetElementTags, createViewHelperRules, hasTextConten
 import {
   containsFluid,
   escapeRegExp,
+  findCodeValues,
   findEscapedValues,
   findTagEnd,
   findViewHelperElement,
@@ -454,11 +455,15 @@ function asset(context: Context, tag: ViewHelperTag, name: string): boolean {
 
 /**
  * The attributes of the ViewHelper tag at the current position are
- * arguments. Values with backslash-escaped quotes are protected as a whole.
+ * arguments. Values with backslash-escaped quotes are protected as a whole,
+ * as are those Prettier would format as CSS or JavaScript.
  */
 function startArguments(context: Context): void {
   context.argumentsEnd = findTagEnd(context.source, context.pos);
-  const values = findEscapedValues(context.source, context.pos, context.argumentsEnd);
+  const values = [
+    ...findEscapedValues(context.source, context.pos, context.argumentsEnd),
+    ...findCodeValues(context.source, context.pos, context.argumentsEnd),
+  ];
   for (const { start, end } of values) {
     context.escapedValues.set(start, end);
   }

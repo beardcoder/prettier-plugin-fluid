@@ -429,6 +429,22 @@ export function findEscapedValues(text: string, start: number, end: number): Sou
 }
 
 /**
+ * The values of `style` and `on…` attributes between `start` and `end` (a
+ * tag's attributes), which Prettier formats as CSS and JavaScript; ranges are
+ * without the quotes.
+ */
+export function findCodeValues(text: string, start: number, end: number): SourceRange[] {
+  const values: SourceRange[] = [];
+  for (const match of text.slice(start, end).matchAll(/\s(?:style|on[a-z]+)\s*=\s*(?=["'])/gi)) {
+    const quote = start + match.index + match[0].length;
+    const valueEnd = skipQuoted(text, quote);
+    if (valueEnd > quote + 2) values.push({ start: quote + 1, end: valueEnd - 1 });
+  }
+
+  return values;
+}
+
+/**
  * Whether `<!-- prettier-ignore -->`, `<!-- display: x -->` or the like (also
  * in `<f:comment>`) directly precedes `index`; such directives must stay
  * adjacent to their tag.

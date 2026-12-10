@@ -463,6 +463,15 @@ describe('attribute quotes', () => {
   });
 });
 
+describe('ViewHelpers inside tags', () => {
+  test('style and event handler arguments are not formatted as CSS and JavaScript', async () => {
+    const source = `<f:a style="background: url('{b}')" onclick="x('y',{c});return false">z</f:a>\n`;
+    await assertFormat(source, source);
+    // On HTML tags they are attributes Prettier formats.
+    await assertFormat(`<div style="color:red"></div>`, `<div style="color: red"></div>\n`);
+  });
+});
+
 describe('verbatim ViewHelpers', () => {
   test('whitespace at the end of a line is kept in content kept as written', async () => {
     const source = `<f:variable name="x">a   \nb\t\nc</f:variable>\n<pre>\na   \nb</pre>\n`;

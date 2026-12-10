@@ -151,6 +151,21 @@ describe('source ranges', () => {
   });
 });
 
+describe('ViewHelper tags inside tags', () => {
+  test('end the outer tag after them', () => {
+    const text = `<div class="a <f:if condition="{b}">c</f:if>" <f:if condition="{d}">e</f:if>>x</div>`;
+    expect(scanTag(text, 0)).toMatchObject({ kind: 'tag', name: 'div', end: text.indexOf('>x') + 1 });
+  });
+
+  test('unterminated ones are scanned only once', () => {
+    // Every nested tag was scanned again by each tag around it: 2^n scans.
+    const text = `<div ${'<f:if condition="{a} '.repeat(24)}`;
+    const start = performance.now();
+    expect(scanTag(text, 0)).toMatchObject({ kind: 'unterminatedTag' });
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
 describe('offsets with CRLF and Unicode', () => {
   test('are UTF-16 offsets into the unchanged text', () => {
     const text = '😀\r\n<f:comment>ä\r\n</f:comment>{x}\r\n<!-- 😀 -->';

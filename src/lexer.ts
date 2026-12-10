@@ -354,13 +354,65 @@ export function scanDeclaration(text: string, index: number): Declaration | unde
 }
 
 /**
+ * The end of the ViewHelper tag at `index`, if there is one. Fluid allows
+ * ViewHelper tags inside other tags (in an attribute value or between
+ * attributes), where their quotes and `>` do not end the outer tag.
+ *
+ * @returns Index after the tag's `>`, or -1.
+ */
+function findNestedTagEnd(text: string, index: number): number {
+  return text[index] === '<' && matchSticky(TOKEN.viewHelperTag, text, index) ? findTagEnd(text, index) : -1;
+}
+
+/**
+ * Like `skipQuoted()`, for an attribute value that may contain ViewHelper tags.
+ *
+ * @param index Position of the opening quote.
+ * @returns Index after the closing quote, or -1.
+ */
+function skipAttributeValue(text: string, index: number): number {
+  const quote = text[index];
+  for (let i = index + 1; i < text.length; i++) {
+    const nested = findNestedTagEnd(text, i);
+    if (nested !== -1) {
+      i = nested - 1;
+    } else if (text[i] === '\\') {
+      i++;
+    } else if (text[i] === quote) {
+      return i + 1;
+    }
+  }
+
+  return -1;
+}
+
+// A tag is scanned again by every tag around it and, if it is unterminated,
+// up to the end of the text each time; so the results are kept per text.
+let tagEnds: { text: string; ends: Map<number, number> } = { text: '', ends: new Map() };
+
+/**
  * @param index Position of the `<`.
  * @returns Index after the tag's `>`, or -1.
  */
 export function findTagEnd(text: string, index: number): number {
-  for (let i = index; i < text.length; i++) {
-    if (text[i] === '"' || text[i] === "'") {
-      i = skipQuoted(text, i);
+  if (tagEnds.text !== text) tagEnds = { text, ends: new Map() };
+  const { ends } = tagEnds;
+  let end = ends.get(index);
+  if (end === undefined) {
+    end = scanTagEnd(text, index);
+    ends.set(index, end);
+  }
+
+  return end;
+}
+
+function scanTagEnd(text: string, index: number): number {
+  for (let i = index + 1; i < text.length; i++) {
+    const nested = findNestedTagEnd(text, i);
+    if (nested !== -1) {
+      i = nested - 1;
+    } else if (text[i] === '"' || text[i] === "'") {
+      i = skipAttributeValue(text, i);
       if (i === -1) return -1;
       i--;
     } else if (text[i] === '>') {

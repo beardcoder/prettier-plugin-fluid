@@ -461,6 +461,23 @@ describe('attribute quotes', () => {
     const broken = html.replace(/a='([^']*)'/, `a="$1 it's"`);
     expect(() => restore(broken, state)).toThrow(/cannot quote the attribute value/);
   });
+
+  test('quote entities are kept as written', async () => {
+    for (const source of [
+      `<div data-options="{&quot;id&quot;: {uid}, &quot;open&quot;: true}"></div>\n`,
+      `<f:translate key="x" default="say &quot;hi&quot;" />\n`,
+      `<a title="it&apos;s {a}">x</a>\n`,
+    ]) {
+      await assertFormat(source, source);
+    }
+  });
+
+  test('quote entities Prettier writes into CSS and JavaScript stay formattable', async () => {
+    await assertFormat(
+      `<div style="font-family: 'Open Sans', sans-serif; color: {c}"></div>`,
+      `<div style="font-family: &quot;Open Sans&quot;, sans-serif; color: {c}"></div>\n`,
+    );
+  });
 });
 
 describe('ViewHelpers inside tags', () => {
@@ -469,6 +486,40 @@ describe('ViewHelpers inside tags', () => {
     await assertFormat(source, source);
     // On HTML tags they are attributes Prettier formats.
     await assertFormat(`<div style="color:red"></div>`, `<div style="color: red"></div>\n`);
+  });
+
+  test('in an attribute value are kept as written', async () => {
+    for (const source of [
+      `<div class="a <f:if condition='{b}'>c</f:if> d"></div>\n`,
+      `<ul class="<f:for each='{a}' as='b'>{b} </f:for>"></ul>\n`,
+      `<f:a b="1 <f:if condition='{b}'>c</f:if>">x</f:a>\n`,
+      `<p title="<f:if condition='{a}'>x</f:if> <f:translate key='y' />">z</p>\n`,
+    ]) {
+      await assertFormat(source, source);
+    }
+  });
+
+  test('with the quotes of the attribute switch it to the other quotes', async () => {
+    await assertFormat(
+      `<div class="a <f:if condition="{b}">c</f:if> d"></div>`,
+      `<div class='a <f:if condition="{b}">c</f:if> d'></div>\n`,
+    );
+    await assertFormat(
+      `<a href="<f:uri.page pageUid="1" />" class="a">x</a>`,
+      `<a href='<f:uri.page pageUid="1" />' class="a">x</a>\n`,
+    );
+  });
+
+  test('between attributes are kept as written', async () => {
+    const source = `<input type="checkbox" <f:if condition="{a}">checked="checked"</f:if> />\n`;
+    await assertFormat(source, source);
+  });
+
+  test('a <script> in an attribute value is no script element', async () => {
+    await assertFormat(
+      `<input placeholder="<script>">\n<f:if condition="{a}"><div><p>{b}</p></div></f:if>`,
+      `<input placeholder="<script>" />\n<f:if condition="{a}">\n  <div><p>{b}</p></div>\n</f:if>\n`,
+    );
   });
 });
 

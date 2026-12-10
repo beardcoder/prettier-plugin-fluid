@@ -27,6 +27,7 @@ import {
   followsIgnoreDirective,
   lineIndent,
   matchShorthand,
+  matchSticky,
   scanDeclaration,
   scanTag,
   scanToken,
@@ -59,6 +60,10 @@ export interface PreprocessOptions {
 }
 
 type ViewHelperTag = Extract<Token, { kind: 'viewHelperTag' }>;
+
+// Prettier decodes these in attribute values and picks the quotes anew, which
+// turns text into Fluid syntax: `{&quot;a&quot;: 1}` would become `{"a": 1}`.
+const QUOTE_ENTITY = /&(?:quot|apos);/y;
 
 /**
  * Picks a letters-only marker that does not occur in the template, so
@@ -173,6 +178,10 @@ interface Context {
   escapedValues: Map<number, number>;
   /** End of the current ViewHelper tag, whose attributes are arguments. */
   argumentsEnd: number;
+  /** Range of the current HTML or ViewHelper tag, from `<` to after `>`. */
+  tag: SourceRange;
+  /** The values of the current tag that Prettier formats as CSS or JavaScript. */
+  codeValues: SourceRange[];
 }
 
 /** @param source Fluid template. */
@@ -191,6 +200,8 @@ export function preprocess(source: string, options: PreprocessOptions = {}): { h
       context.rawTextBody = undefined;
       continue;
     }
+    enterTag(context);
+    if (quoteEntity(context)) continue;
     const token = scanToken(source, context.pos);
     if (!token || !handle(context, token)) context.pos++;
   }
@@ -258,7 +269,42 @@ function createContext(
     assetTags: new Map(),
     escapedValues: new Map(),
     argumentsEnd: -1,
+    tag: { start: -1, end: -1 },
+    codeValues: [],
   };
+}
+
+/**
+ * Whether the current position is inside a tag: in an attribute value or
+ * between attributes.
+ */
+function isInsideTag({ pos, tag }: Context): boolean {
+  return pos > tag.start && pos < tag.end;
+}
+
+/** Remembers the range of the tag starting at the current position. */
+function enterTag(context: Context): void {
+  if (context.source[context.pos] === '<' && !isInsideTag(context)) {
+    const tag = scanTag(context.source, context.pos);
+    if (tag?.kind === 'tag' && !tag.closing) {
+      context.tag = tag;
+      context.codeValues = findCodeValues(context.source, tag.start, tag.end);
+    }
+  }
+}
+
+/**
+ * Protects `&quot;` and `&apos;` in attribute values. Not in CSS and
+ * JavaScript, where Prettier writes them itself and a placeholder would be
+ * formatted as code.
+ */
+function quoteEntity(context: Context): boolean {
+  const { pos } = context;
+  if (context.source[pos] !== '&' || !isInsideTag(context)) return false;
+  if (context.codeValues.some(({ start, end }) => pos >= start && pos < end)) return false;
+  const entity = matchSticky(QUOTE_ENTITY, context.source, context.pos);
+
+  return entity !== null && replace(context, context.pos + entity[0].length, false);
 }
 
 /**
@@ -297,6 +343,8 @@ function handle(context: Context, token: Token): boolean {
     case 'viewHelperTag':
       return viewHelperTag(context, token);
   }
+  // `<script>` in an attribute value is text.
+  if (isInsideTag(context)) return false;
   rawTextElement(context, token.body);
 
   // Attributes are scanned by the main loop.
@@ -383,6 +431,7 @@ function directiveHint(context: Context, directive: string): string {
 
 function viewHelperTag(context: Context, tag: ViewHelperTag): boolean {
   const name = `${tag.namespace}:${tag.name}`;
+  if (isInsideTag(context)) return viewHelperInsideTag(context, tag, name);
   if (asset(context, tag, name)) return true;
   if (!tag.closing && context.isVerbatimViewHelper(name)) {
     const element = findViewHelperElement(context.source, context.pos, name);
@@ -410,6 +459,18 @@ function viewHelperTag(context: Context, tag: ViewHelperTag): boolean {
   emit(context, renamed, context.pos + tag.end - tag.start);
 
   return true;
+}
+
+/**
+ * A ViewHelper in an attribute value or between attributes is no element for
+ * the HTML parser. It is kept as written: the whole element if it ends inside
+ * the outer tag, otherwise only its tag.
+ */
+function viewHelperInsideTag(context: Context, tag: ViewHelperTag, name: string): boolean {
+  const element = tag.closing ? undefined : findViewHelperElement(context.source, context.pos, name);
+  const end = element && element.end <= context.tag.end ? element.end : findTagEnd(context.source, context.pos);
+
+  return end !== -1 && replace(context, end, false);
 }
 
 function rawTextElement(context: Context, body: SourceRange): void {
@@ -460,10 +521,8 @@ function asset(context: Context, tag: ViewHelperTag, name: string): boolean {
  */
 function startArguments(context: Context): void {
   context.argumentsEnd = findTagEnd(context.source, context.pos);
-  const values = [
-    ...findEscapedValues(context.source, context.pos, context.argumentsEnd),
-    ...findCodeValues(context.source, context.pos, context.argumentsEnd),
-  ];
+  // `enterTag()` found the CSS/JavaScript values of this tag.
+  const values = [...findEscapedValues(context.source, context.pos, context.argumentsEnd), ...context.codeValues];
   for (const { start, end } of values) {
     context.escapedValues.set(start, end);
   }

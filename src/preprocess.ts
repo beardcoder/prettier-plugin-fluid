@@ -331,6 +331,8 @@ function handle(context: Context, token: Token): boolean {
     case 'cdata':
       return replace(context, token.end, 'verbatim');
     case 'comment':
+      // Prettier formats the markup in a conditional comment, which Fluid still parses.
+      if (context.source.startsWith('<!--[if', token.start)) return replace(context, token.end, 'verbatim');
       // Fluid and Prettier both keep it as-is.
       context.pos = token.end;
 

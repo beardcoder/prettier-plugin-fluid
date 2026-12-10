@@ -316,6 +316,11 @@ describe('shorthand syntax', () => {
     await assertFormat(source, source);
   });
 
+  test('conditional comments are kept as written', async () => {
+    const source = `<!--[if mso]><p class='{f:x(a: "b")}'>  {a}  </p><![endif]-->\n<!--[if !mso]><!-->\n<p>x</p>\n<!--<![endif]-->\n`;
+    await assertFormat(source, source);
+  });
+
   test('multi-line CDATA sections keep their line breaks', async () => {
     await assertFormat(
       `<div>\n<![CDATA[\n  var a = 1; // comment\n  var b = {{{b}}};\n]]>\n</div>\n`,

@@ -500,6 +500,12 @@ describe('ViewHelpers inside tags', () => {
     await assertFormat(`<div style="color:red"></div>`, `<div style="color: red"></div>\n`);
   });
 
+  test('in <title> are kept as written', async () => {
+    const source = `<title><f:if condition="{a}">{a}   - </f:if>{b}</title>\n`;
+    await assertFormat(source, source);
+    await assertFormat(`<title>  a  </title>`, `<title>a</title>\n`);
+  });
+
   test('in an attribute value are kept as written', async () => {
     for (const source of [
       `<div class="a <f:if condition='{b}'>c</f:if> d"></div>\n`,

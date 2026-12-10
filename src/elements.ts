@@ -42,7 +42,7 @@ const LEGACY_NON_VOID_ELEMENTS: ReadonlySet<string> = new Set<HtmlVoidTagName>([
 const VOID_ELEMENTS: ReadonlySet<string> = new Set(htmlVoidTags.filter((name) => !LEGACY_NON_VOID_ELEMENTS.has(name)));
 
 /** Elements whose content is text for the HTML parser, not markup. */
-const RAW_TEXT_ELEMENTS: ReadonlySet<string> = new Set<HtmlTagName>(['script', 'style', 'textarea']);
+const RAW_TEXT_ELEMENTS: ReadonlySet<string> = new Set<HtmlTagName>(['script', 'style', 'textarea', 'title']);
 
 /** Asset ViewHelpers whose inline content is CSS or JavaScript. */
 const ASSET_ELEMENTS: ReadonlyMap<string, HtmlTagName> = new Map([

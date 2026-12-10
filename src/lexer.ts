@@ -47,8 +47,8 @@ export type Token =
       name: string;
     }
   /**
-   * The opening tag of a `<script>`/`<style>` element (`start` to `end`) and
-   * its body, up to the closing tag or the end of the text.
+   * The opening tag of a `<script>`/`<style>`/`<title>` element (`start` to
+   * `end`) and its body, up to the closing tag or the end of the text.
    */
   | {
       kind: 'rawTextElement';
@@ -105,7 +105,7 @@ const TOKEN = {
   cdata: /<!\[CDATA\[[\s\S]*?(?:\]\]>|$)/y,
   fluidComment: /<f:comment\s*(\/?)>/y,
   viewHelperTag: /<(\/?)([a-zA-Z0-9.]+):([a-zA-Z0-9.]+)/y,
-  rawTextOpen: /<(script|style)\b/iy,
+  rawTextOpen: /<(script|style|title)\b/iy,
   ignoreStart: ignoreRangeMarker('start', 'y'),
 };
 // Tag names may contain Fluid expressions: <h{level}>.

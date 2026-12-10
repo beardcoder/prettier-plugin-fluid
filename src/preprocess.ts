@@ -275,9 +275,10 @@ function handle(context: Context, token: Token): boolean {
       return replace(context, token.end, false, format && ((code) => formatArrays(code, format, inArguments)));
     }
     case 'ignoreRange':
+    // Prettier would re-wrap a CDATA section like text.
+    case 'cdata':
       return replace(context, token.end, 'verbatim');
     case 'comment':
-    case 'cdata':
       // Fluid and Prettier both keep it as-is.
       context.pos = token.end;
 

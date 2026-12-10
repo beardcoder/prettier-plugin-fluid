@@ -310,6 +310,13 @@ describe('shorthand syntax', () => {
     const source = `<p>{ not fluid; }</p>\n<![CDATA[ {raw} ]]>\n`;
     await assertFormat(source, source);
   });
+
+  test('multi-line CDATA sections keep their line breaks', async () => {
+    await assertFormat(
+      `<div>\n<![CDATA[\n  var a = 1; // comment\n  var b = {{{b}}};\n]]>\n</div>\n`,
+      `<div>\n  <![CDATA[\n  var a = 1; // comment\n  var b = {{{b}}};\n]]>\n</div>\n`,
+    );
+  });
 });
 
 describe('fluidArraySpacing', () => {

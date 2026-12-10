@@ -8,6 +8,19 @@ breaking change is published automatically. Entries are generated from
 [release-it](https://github.com/release-it/release-it) with
 [conventional-changelog](https://github.com/conventional-changelog/conventional-changelog).
 
+## [0.13.1](https://github.com/beardcoder/prettier-plugin-fluid/compare/v0.13.0...v0.13.1) (2026-12-10)
+
+### Bug Fixes
+
+- do not drop closing tags after code kept as written at the end of a template ([42da875](https://github.com/beardcoder/prettier-plugin-fluid/commit/42da875757c8d29835bf042880b7a4538e10e9d1))
+- format arrays in arguments whose names start with "on" ([b31c32a](https://github.com/beardcoder/prettier-plugin-fluid/commit/b31c32ab362217a4bbdd04ac781bad181f089d82))
+- keep attribute quotes as written after prettier-ignore ([9633d5f](https://github.com/beardcoder/prettier-plugin-fluid/commit/9633d5f9f3e2a7d651e0a956d9f6d8e506ff4090))
+- keep attribute quotes when Prettier changes the whitespace of the value ([3c9458e](https://github.com/beardcoder/prettier-plugin-fluid/commit/3c9458e9869a3e85aac4f5336fce88b75f822de7))
+- keep the indentation of ViewHelper content in attribute values ([4ac63d0](https://github.com/beardcoder/prettier-plugin-fluid/commit/4ac63d0990949e32ff9d5d1a55d0d6bd68c37953))
+- leave the blank line after a directive in f:comment empty ([7730898](https://github.com/beardcoder/prettier-plugin-fluid/commit/7730898315a41a9799b38bdc3ae8167d959cb85b))
+- recognize strings that end in a backslash ([87c45a2](https://github.com/beardcoder/prettier-plugin-fluid/commit/87c45a27239c2b4c140094c4268ee306ee7cfc23))
+- recognize ViewHelper tags with backslash-escaped quotes in arguments ([a0497ad](https://github.com/beardcoder/prettier-plugin-fluid/commit/a0497ad37910df70b97969db0937550c830b4fb7))
+
 ## [0.13.0](https://github.com/beardcoder/prettier-plugin-fluid/compare/v0.12.4...v0.13.0) (2026-12-10)
 
 ### Features
